@@ -65,6 +65,7 @@ const MODULE_DEFINITIONS = Object.freeze([
             '12_exports_retention',
             '18_user_persona',
             '31_locale_cs_en_only',
+            '44_access_mcp',
         ],
     },
     {
@@ -188,6 +189,7 @@ const MODULE_DEFINITIONS = Object.freeze([
             '39_drop_legacy_service_mirrors',
             '40_service_catalog_source',
             '41_graph_node_layout',
+            '43_security_scoring_sso',
         ],
     },
 ]);

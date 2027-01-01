@@ -10,3 +10,4 @@
 \ir ../../schema/39_drop_legacy_service_mirrors.sql
 \ir ../../schema/40_service_catalog_source.sql
 \ir ../../schema/41_graph_node_layout.sql
+\ir ../../schema/43_security_scoring_sso.sql

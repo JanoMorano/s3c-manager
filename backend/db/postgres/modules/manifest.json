@@ -26,7 +26,8 @@
         "03_groups.sql",
         "12_exports_retention.sql",
         "18_user_persona.sql",
-        "31_locale_cs_en_only.sql"
+        "31_locale_cs_en_only.sql",
+        "44_access_mcp.sql"
       ]
     },
     {
@@ -97,7 +98,8 @@
         "35_canonical_service_fields.sql",
         "39_drop_legacy_service_mirrors.sql",
         "40_service_catalog_source.sql",
-        "41_graph_node_layout.sql"
+        "41_graph_node_layout.sql",
+        "43_security_scoring_sso.sql"
       ]
     }
   ]
