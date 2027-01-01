@@ -1,7 +1,6 @@
 'use strict';
 
 const {
-    MODULE_CODES,
     getModuleDefinition,
 } = require('./manifest');
 
@@ -14,22 +13,6 @@ function serializeDefinitionFields(definition) {
         ui_route_prefixes:     definition?.uiRoutePrefixes ?? [],
         db_slices:             definition?.dbSlices ?? [],
         manifest_managed:      Boolean(definition),
-    };
-}
-
-function serializeModuleDefinition(definition, { activateC3 = false } = {}) {
-    if (!definition) return null;
-
-    return {
-        code:          definition.code,
-        label:         definition.label,
-        mandatory:     definition.mandatory === true,
-        is_mandatory:  definition.mandatory === true,
-        install_order: definition.installOrder,
-        ui_visible:    definition.uiVisibleByDefault === true,
-        api_enabled:   definition.apiEnabledByDefault === true,
-        will_activate: definition.mandatory === true || (definition.code === MODULE_CODES.C3 && activateC3 === true),
-        ...serializeDefinitionFields(definition),
     };
 }
 
@@ -54,6 +37,5 @@ function serializeRegisteredModule(row) {
 }
 
 module.exports = {
-    serializeModuleDefinition,
     serializeRegisteredModule,
 };

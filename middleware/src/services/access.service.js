@@ -226,6 +226,7 @@ const ENDPOINT_RESOURCES = [
     [/^\/api\/v1\/governance\/owner-load/, 'ownership'],
     [/^\/api\/v1\/governance(\/|$)/, 'governance'],
     [/^\/api\/v1\/taxonomy\/mapping(\/|$)/, 'c3_mapping'],
+    [/^\/api\/v1\/capabilities\/service-map$/, 'c3_mapping'],
 ];
 // Whole-catalogue documents; they are not column-filtered, so they need full access.
 const FULL_ACCESS_ENDPOINTS = /^\/api\/v1\/(export|import)(\/|$)/;

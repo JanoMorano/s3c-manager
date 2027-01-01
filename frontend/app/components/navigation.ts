@@ -56,6 +56,7 @@ export function useNavigation(): NavigationSection[] {
       id: 'capabilities', label: 'nav.section.capabilities', icon: Layers, visible: c3Visible && canEdit,
       pages: [
         { href: '/capabilities', label: 'nav.page.capabilities', paths: ['/capabilities/'] },
+        { href: '/capabilities/service-map', label: 'nav.page.service_map' },
         { href: C3_ROUTES.capabilityMapSpiral7, label: 'nav.page.capability_maps', paths: [C3_ROUTES.capabilityMapSpiral6] },
         { href: C3_ROUTES.list, label: 'nav.page.c3_reference', paths: ['/c3/', '/c3-entities/', '/spirals', '/spirals/'], visible: isAdmin },
       ],

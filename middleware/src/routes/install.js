@@ -29,8 +29,6 @@ const { isPlaceholderSecret } = require('../utils/security-config');
 const { requireAuth } = require('../middleware/auth');
 const { invalidateModuleStatus } = require('../middleware/module-gates');
 const { resolveRequestLocale, tReq } = require('../utils/i18n');
-const { getInstallableModuleDefinitions } = require('../modules/manifest');
-const { serializeModuleDefinition } = require('../modules/module-serialization');
 
 const router = express.Router();
 const INSTALL_SETUP_TOKEN_HEADER = 'x-install-setup-token';
@@ -71,6 +69,8 @@ async function checkNotReady(req, res, next) {
         next();
     }
 }
+
+const isHttps = (req) => req.secure || String(req.get('x-forwarded-proto') ?? '').split(',')[0].trim() === 'https';
 
 function requireInstallAdminAccess(req, res, next) {
     if (!req.user || req.user.role !== 'admin') {
@@ -181,17 +181,18 @@ router.get('/status', async (req, res) => {
 // ---------------------------------------------------------------------------
 // POST /api/v1/install/start
 // Starts installation and acquires the install lock.
-// Body: { performed_by?: string }
+// Body: { performed_by?: string, take_over?: boolean }
 // ---------------------------------------------------------------------------
 router.post('/start', requireInstallWriteAccess, checkNotReady, async (req, res, next) => {
     try {
         const pool = getPlatformPool();
         const performedBy = String(req.body?.performed_by ?? 'installer').trim().slice(0, 200);
 
-        const lockResult = await installSvc.acquireLock(pool, performedBy);
+        const lockResult = await installSvc.acquireLock(pool, performedBy, { takeOver: req.body?.take_over === true });
         if (!lockResult.ok) {
             return res.status(409).json({
-                error: lockResult.reasonKey ? tReq(req, lockResult.reasonKey, lockResult.reasonParams) : lockResult.reason,
+                locked: true,
+                error: tReq(req, lockResult.reasonKey),
             });
         }
 
@@ -214,7 +215,9 @@ router.post('/check-db', requireInstallWriteAccess, async (req, res) => {
         const pool = getPlatformPool();
         const results = await installSvc.checkConnectivity(pool);
 
-        const allOk = results.db_reachable && results.db_write_access && results.platform_schema;
+        const environment = await installSvc.checkEnvironment(pool, { https: isHttps(req) });
+        const allOk = results.db_reachable && results.db_write_access && results.platform_schema
+            && environment.every((check) => check.ok || check.severity !== 'error');
         const safeChecks = {
             db_reachable: results.db_reachable,
             db_write_access: results.db_write_access,
@@ -224,6 +227,7 @@ router.post('/check-db', requireInstallWriteAccess, async (req, res) => {
         return res.status(allOk ? 200 : 503).json({
             ok: allOk,
             checks: safeChecks,
+            environment,
         });
     } catch (err) {
         logger.error({ err }, 'install/check-db: unexpected error');
@@ -267,7 +271,7 @@ router.post('/bootstrap-admin', requireInstallWriteAccess, checkNotReady, async 
         }, username);
 
         if (!result.ok) {
-            return res.status(422).json({ error: result.error });
+            return res.status(422).json({ error: result.errorKey ? tReq(req, result.errorKey) : result.error });
         }
 
         return res.json({
@@ -275,67 +279,6 @@ router.post('/bootstrap-admin', requireInstallWriteAccess, checkNotReady, async 
             user_id: result.userId,
             username: result.username || username.trim().toLowerCase(),
             mode: result.mode || 'created',
-        });
-    } catch (err) {
-        next(err);
-    }
-});
-
-// ---------------------------------------------------------------------------
-// POST /api/v1/install/config
-// Saves base system configuration (app_name, base_url, timezone, ...).
-// Optional step; defaults are suitable for most deployments.
-// ---------------------------------------------------------------------------
-router.post('/config', requireInstallWriteAccess, checkNotReady, async (req, res, next) => {
-    try {
-        const pool = getPlatformPool();
-        const { app_name, base_url, timezone, storage_path, https_mode } = req.body || {};
-
-        const entries = [
-            { key: 'app.name',         value: app_name,    type: 'string',  desc: 'Application display name' },
-            { key: 'app.base_url',     value: base_url,    type: 'string',  desc: 'Application base URL' },
-            { key: 'app.timezone',     value: timezone,    type: 'string',  desc: 'Application timezone (IANA)' },
-            { key: 'app.storage_path', value: storage_path,type: 'string',  desc: 'File upload storage path' },
-            { key: 'app.https_mode',   value: https_mode != null ? String(https_mode === true || https_mode === 'true') : null,
-                                                            type: 'boolean', desc: 'Enforce HTTPS in generated links' },
-        ].filter(e => e.value != null && String(e.value).trim() !== '');
-
-        for (const entry of entries) {
-            await pool.query(`
-                INSERT INTO platform.app_config (config_key, config_value, config_type, description, updated_by)
-                VALUES ($1, $2, $3, $4, 'install-wizard')
-                ON CONFLICT (config_key) DO UPDATE
-                SET config_value = EXCLUDED.config_value,
-                    updated_at   = CURRENT_TIMESTAMP,
-                    updated_by   = 'install-wizard'
-            `, [entry.key, String(entry.value).trim(), entry.type, entry.desc]);
-        }
-
-        logger.info(`install/config: saved ${entries.length} values`);
-        return res.json({ ok: true, saved: entries.length });
-    } catch (err) {
-        next(err);
-    }
-});
-
-// ---------------------------------------------------------------------------
-// POST /api/v1/install/modules
-// Configures modules.
-// Body: { activate_c3: boolean }
-// ---------------------------------------------------------------------------
-router.post('/modules', requireInstallWriteAccess, checkNotReady, async (req, res, next) => {
-    try {
-        const activateC3 = req.body?.activate_c3 === true;
-
-        logger.info(`install/modules: catalogue/core/management=mandatory, C3=${activateC3}`);
-        const modules = getInstallableModuleDefinitions()
-            .map((definition) => serializeModuleDefinition(definition, { activateC3 }));
-
-        // Move to the MODULES_CONFIGURED transition state for visibility.
-        // Actual activation happens in /execute.
-        return res.json({
-            ok: true,
-            modules,
         });
     } catch (err) {
         next(err);
@@ -354,10 +297,11 @@ router.post('/execute', requireInstallWriteAccess, checkNotReady, async (req, re
         const seedDemo      = req.body?.seed_demo     === true;
         const performedBy   = String(req.body?.performed_by ?? 'installer').trim().slice(0, 200);
 
+        // The lock token lives in memory, so a restart during the wizard loses it.
         if (!currentLockToken) {
-            return res.status(409).json({
-                error: tReq(req, 'install.errors.start_required'),
-            });
+            const lock = await installSvc.acquireLock(pool, performedBy);
+            if (!lock.ok) return res.status(409).json({ locked: true, error: tReq(req, lock.reasonKey) });
+            currentLockToken = lock.token;
         }
 
         const adminExists = await installSvc.hasActiveAdminAccount(pool);
@@ -493,6 +437,22 @@ router.post('/reset', requireInstallWriteAccess, checkNotReady, async (req, res,
 
         logger.warn('install/reset: installation state reset to NOT_INSTALLED');
         return res.json({ ok: true, status: 'NOT_INSTALLED', message: tReq(req, 'install.messages.reset_completed') });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/v1/install/enable-c3 — turns the C3 module on after the installation.
+// ---------------------------------------------------------------------------
+router.post('/enable-c3', requireAuth, requireInstallAdminAccess, async (req, res, next) => {
+    try {
+        const pool = getPlatformPool();
+        const row = await installSvc.getInstallRow(pool);
+        if (row?.install_status !== 'READY') return res.status(409).json({ error: tReq(req, 'install.errors.install_in_progress') });
+        await installSvc.enableC3Module(pool, req.user.username);
+        invalidateModuleStatus();
+        res.json({ ok: true });
     } catch (err) {
         next(err);
     }

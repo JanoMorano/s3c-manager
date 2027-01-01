@@ -2,36 +2,12 @@
 
 const {
     MODULE_CODES,
-    getModuleDefinition,
 } = require('../modules/manifest');
 const {
-    serializeModuleDefinition,
     serializeRegisteredModule,
 } = require('../modules/module-serialization');
 
 describe('module serialization', () => {
-    test('serializes optional C3 definition with activation plan metadata', () => {
-        const payload = serializeModuleDefinition(getModuleDefinition(MODULE_CODES.C3), {
-            activateC3: true,
-        });
-
-        expect(payload).toEqual(expect.objectContaining({
-            code: MODULE_CODES.C3,
-            mandatory: false,
-            is_mandatory: false,
-            kind: 'domain',
-            will_activate: true,
-            manifest_managed: true,
-        }));
-        expect(payload.depends_on).toEqual([
-            MODULE_CODES.DATABASE,
-            MODULE_CODES.CORE,
-            MODULE_CODES.SERVICE_CATALOGUE,
-        ]);
-        expect(payload.api_route_prefixes).toContain('/api/v1/taxonomy/c3');
-        expect(payload.ui_route_prefixes).toContain('/capabilities');
-    });
-
     test('serializes registry row with manifest-owned management metadata', () => {
         const payload = serializeRegisteredModule({
             module_code: MODULE_CODES.MANAGEMENT,

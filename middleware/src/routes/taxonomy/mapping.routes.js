@@ -4,8 +4,9 @@
 
 const express = require('express');
 const { getPool } = require('../../db/pool');
-const { canAdmin } = require('../../middleware/rbac');
-const { logTaxonomyMappingChange } = require('../../db/audit.repo');
+const { canEdit } = require('../../middleware/rbac');
+const audit = require('../../db/audit.repo');
+const { applyServiceMapChanges, ServiceMapError } = require('../../db/service-map.repo');
 const { parseTextFilter } = require('../../utils/query-filters');
 const { getServiceStateByCatalogId, isActiveServiceStatus } = require('../../services/readiness');
 const { tReq } = require('../../utils/i18n');
@@ -88,9 +89,53 @@ router.get('/mapping', async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+const MAP_ROLES = new Set(['primary', 'supporting', null]);
+
+// PUT /api/v1/taxonomy/mapping — changes prepared in the service map, all or nothing
+// Body: { changes: [{ service_id, c3_uuid, from, to }] }; roles are 'primary', 'supporting' or null
+router.put('/mapping', canEdit, async (req, res, next) => {
+    try {
+        const changes = Array.isArray(req.body?.changes) ? req.body.changes.map((change) => ({
+            service_id: parseTextFilter(change?.service_id, { maxLength: 80 }),
+            c3_uuid: parseTextFilter(change?.c3_uuid, { maxLength: 100 }),
+            from: change?.from ?? null,
+            to: change?.to ?? null,
+        })) : [];
+        const keys = new Set(changes.map((change) => JSON.stringify([change.service_id, change.c3_uuid])));
+        const valid = changes.length > 0 && changes.length <= 500 && keys.size === changes.length
+            && changes.every((change) => change.service_id && change.c3_uuid && MAP_ROLES.has(change.from) && MAP_ROLES.has(change.to) && change.from !== change.to);
+        if (!valid) return res.status(400).json({ error: tReq(req, 'service_map.errors.invalid') });
+
+        await applyServiceMapChanges(changes, async ({ service, change, oldRow }) => {
+            await audit.logTaxonomyMappingChange({
+                servicePk: service.id,
+                c3Uuid: change.c3_uuid,
+                mappingId: change.to === null ? null : oldRow?.id ?? null,
+                actionType: change.to === null ? 'DELETE' : change.from === null ? 'INSERT' : 'UPDATE',
+                oldValues: oldRow,
+                newValues: change.to ? { mapping_role: change.to } : null,
+                changedBy: req.user.username,
+            });
+        });
+        for (const serviceId of new Set(changes.map((change) => change.service_id))) {
+            const own = changes.filter((change) => change.service_id === serviceId);
+            await audit.log({
+                tableName: 'ServiceC3Mapping', recordId: null, recordLabel: serviceId, action: 'UPDATE',
+                oldValues: Object.fromEntries(own.map((change) => [change.c3_uuid, change.from])),
+                newValues: Object.fromEntries(own.map((change) => [change.c3_uuid, change.to])),
+                performedBy: req.user.username,
+            });
+        }
+        res.json({ saved: changes.length });
+    } catch (err) {
+        if (err instanceof ServiceMapError) return res.status(err.status).json({ error: tReq(req, `service_map.errors.${err.code}`, err.params) });
+        next(err);
+    }
+});
+
 // PUT /api/v1/taxonomy/mapping/:serviceId — upsert primary C3 mapping
 // Upsert keyed on (service_id BIGINT, c3_uuid, mapping_type_code)
-router.put('/mapping/:serviceId', canAdmin, async (req, res, next) => {
+router.put('/mapping/:serviceId', canEdit, async (req, res, next) => {
     try {
         const { serviceId } = req.params;
         const b = req.body || {};
@@ -165,7 +210,7 @@ router.put('/mapping/:serviceId', canAdmin, async (req, res, next) => {
                 Boolean(b.is_primary),
                 b.mapping_note ?? null,
             ]);
-            await logTaxonomyMappingChange({
+            await audit.logTaxonomyMappingChange({
                 servicePk: catalogId,
                 c3Uuid,
                 mappingId: existing.id ?? null,
@@ -228,7 +273,7 @@ router.put('/mapping/:serviceId', canAdmin, async (req, res, next) => {
                 Boolean(b.is_primary),
                 b.mapping_note ?? null,
             ]);
-            await logTaxonomyMappingChange({
+            await audit.logTaxonomyMappingChange({
                 servicePk: catalogId,
                 c3Uuid,
                 actionType: 'INSERT',
@@ -288,7 +333,7 @@ router.put('/mapping/:serviceId', canAdmin, async (req, res, next) => {
 });
 
 // DELETE /api/v1/taxonomy/mapping/:serviceId/:mappingId — delete one C3 mapping by PK
-router.delete('/mapping/:serviceId/:mappingId', canAdmin, async (req, res, next) => {
+router.delete('/mapping/:serviceId/:mappingId', canEdit, async (req, res, next) => {
     try {
         const { serviceId, mappingId } = req.params;
         const catId = await _getCatalogId(serviceId);
@@ -308,7 +353,7 @@ router.delete('/mapping/:serviceId/:mappingId', canAdmin, async (req, res, next)
             WHERE id = $1 AND service_id = $2
         `, [mappingPk, catId]);
         if (resultRowCount(result) === 0) return res.status(404).json({ error: 'Mapování nenalezeno' });
-        await logTaxonomyMappingChange({
+        await audit.logTaxonomyMappingChange({
             servicePk: catId,
             c3Uuid: oldRow?.c3_uuid ?? null,
             mappingId: mappingPk,
@@ -322,7 +367,7 @@ router.delete('/mapping/:serviceId/:mappingId', canAdmin, async (req, res, next)
 });
 
 // DELETE /api/v1/taxonomy/mapping/:serviceId — delete all C3 mappings for a service
-router.delete('/mapping/:serviceId', canAdmin, async (req, res, next) => {
+router.delete('/mapping/:serviceId', canEdit, async (req, res, next) => {
     try {
         const { serviceId } = req.params;
         const catalogId = await _getCatalogId(serviceId);
@@ -340,7 +385,7 @@ router.delete('/mapping/:serviceId', canAdmin, async (req, res, next) => {
             WHERE service_id = $1
         `, [catalogId]);
         for (const row of oldRows) {
-            await logTaxonomyMappingChange({
+            await audit.logTaxonomyMappingChange({
                 servicePk: catalogId,
                 c3Uuid: row.c3_uuid,
                 mappingId: row.id,

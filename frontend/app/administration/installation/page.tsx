@@ -10,6 +10,8 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { invalidateInstallStatusCache } from '@/features/install/installStatus';
+import { MODULE_CODES } from '@/features/modules/manifest';
 import styles from '../../admin/admin.module.css';
 import Link from '@/app/components/AppLink';
 import { useI18n } from '../../i18n/useI18n';
@@ -156,6 +158,19 @@ export default function InstallationPage() {
       setSeedResult({ ok: false, msg: 'Chyba při komunikaci s middleware.' });
     } finally {
       setSeeding(false);
+    }
+  }
+
+  async function enableC3() {
+    try {
+      const res = await fetch('/api/v1/install/enable-c3', { method: 'POST', credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error);
+      setSeedResult({ ok: true, msg: t('install.page.c3_enabled') });
+      invalidateInstallStatusCache();
+      await load();
+    } catch (err) {
+      setSeedResult({ ok: false, msg: (err instanceof Error && err.message) || t('common.failed') });
     }
   }
 
@@ -311,6 +326,11 @@ export default function InstallationPage() {
                     {mod.version && <span style={{ fontSize: 11, color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>v{mod.version}</span>}
                   </div>
                 </div>
+                {mod.code === MODULE_CODES.C3 && !mod.enabled && summary.status === 'READY' && (
+                  <button type="button" onClick={() => { void enableC3(); }} style={{ minHeight: 44, padding: '0 var(--space-4)', border: '1px solid var(--color-action-primary)', borderRadius: 'var(--radius-md)', background: 'var(--color-action-primary)', color: 'var(--color-bg-surface)', font: 'var(--text-label-md)', cursor: 'pointer' }}>
+                    {t('install.page.c3_enable')}
+                  </button>
+                )}
                 <ModuleBadge enabled={mod.enabled} />
               </div>
             ))}

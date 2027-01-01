@@ -4,6 +4,7 @@ const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireAuth } = require('../middleware/auth');
 const { listLevel3Capabilities, resolveSlug } = require('../utils/capability-slug');
+const { getServiceMap } = require('../db/service-map.repo');
 const capabilityGovernanceRepo = require('../db/capability-governance.repo');
 const { parseIntFilter, parseTextFilter } = require('../utils/query-filters');
 
@@ -215,6 +216,12 @@ router.get('/gaps', async (req, res, next) => {
 router.get('/overlaps', async (req, res, next) => {
     try {
         res.json(await capabilityGovernanceRepo.listOverlaps(readGovernanceFilters(req)));
+    } catch (err) { next(err); }
+});
+
+router.get('/service-map', async (req, res, next) => {
+    try {
+        res.json(await getServiceMap());
     } catch (err) { next(err); }
 });
 

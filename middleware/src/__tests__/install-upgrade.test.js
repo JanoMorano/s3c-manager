@@ -1,5 +1,7 @@
 'use strict';
 
+jest.mock('../config', () => ({ app: {}, db: {} }));
+
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
 
 const { SCHEMA_VERSION } = require('../config/schema-version');

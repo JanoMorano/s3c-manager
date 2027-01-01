@@ -1,6 +1,6 @@
 {
   "name": "service-catalogue-middleware",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "S3C Manager API (Node.js/Express)",
   "main": "src/server.js",
   "scripts": {

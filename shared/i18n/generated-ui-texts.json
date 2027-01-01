@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T10:34:17.534Z",
+  "generated_at": "2027-01-01T20:40:10.276Z",
   "description": "Generated corpus of legacy/static frontend UI strings. Translate cs/en values; do not edit source keys manually.",
   "locales": [
     "cs",
@@ -169,15 +169,6 @@
       ]
     },
     {
-      "key": "ui.generated.v.3sjx",
-      "source": "· v",
-      "cs": "· v",
-      "en": "· v",
-      "files": [
-        "frontend/app/install/page.tsx"
-      ]
-    },
-    {
       "key": "ui.generated.vlastnik.v9x3ld",
       "source": "· Vlastník:",
       "cs": "· Vlastník:",
@@ -193,6 +184,42 @@
       "en": "(Root capabilities)",
       "files": [
         "frontend/app/c3/list/page.tsx"
+      ]
+    },
+    {
+      "key": "ui.generated.data_board.1hn8u9",
+      "source": "[data-board]",
+      "cs": "[data-board]",
+      "en": "[data-board]",
+      "files": [
+        "frontend/features/serviceMap/usePointerDrag.ts"
+      ]
+    },
+    {
+      "key": "ui.generated.data_drop.2b222i",
+      "source": "[data-drop]",
+      "cs": "[data-drop]",
+      "en": "[data-drop]",
+      "files": [
+        "frontend/features/serviceMap/usePointerDrag.ts"
+      ]
+    },
+    {
+      "key": "ui.generated.data_point.554hzp",
+      "source": "[data-point]",
+      "cs": "[data-point]",
+      "en": "[data-point]",
+      "files": [
+        "frontend/features/serviceMap/CanvasView.tsx"
+      ]
+    },
+    {
+      "key": "ui.generated.capabilities_service_map_view_canvas.yo7h4l",
+      "source": "/capabilities/service-map?view=canvas",
+      "cs": "/capabilities/service-map?view=canvas",
+      "en": "/capabilities/service-map?view=canvas",
+      "files": [
+        "frontend/app/capabilities/service-map/page.tsx"
       ]
     },
     {
@@ -729,6 +756,15 @@
       "en": "Abbreviation",
       "files": [
         "frontend/features/c3/components/CapabilityDetailPage.tsx"
+      ]
+    },
+    {
+      "key": "ui.generated.accept_language.255if7",
+      "source": "Accept-Language",
+      "cs": "Accept-Language",
+      "en": "Accept-Language",
+      "files": [
+        "frontend/features/serviceMap/useServiceMap.ts"
       ]
     },
     {
@@ -2411,6 +2447,15 @@
       ]
     },
     {
+      "key": "ui.generated.cestina.95sjgw",
+      "source": "Čeština",
+      "cs": "Čeština",
+      "en": "Čeština",
+      "files": [
+        "frontend/app/install/page.tsx"
+      ]
+    },
+    {
       "key": "ui.generated.check_constraint_read_only.aadttd",
       "source": "CHECK constraint · read-only",
       "cs": "KONTROLA constraint · jen pro čtení",
@@ -2710,6 +2755,7 @@
         "frontend/features/c3/components/CapabilityDetailPage.tsx",
         "frontend/features/c3/components/CapabilityLinksPanel.tsx",
         "frontend/features/graph/useGraphLayout.ts",
+        "frontend/features/serviceMap/useServiceMap.ts",
         "frontend/features/services/api/editor.api.ts"
       ]
     },
@@ -2898,6 +2944,7 @@
         "frontend/app/administration/groups/[id]/page.tsx",
         "frontend/app/administration/import/page.tsx",
         "frontend/app/administration/logs/page.tsx",
+        "frontend/app/administration/users/AccessTokens.tsx",
         "frontend/app/c3-entities/PublicC3EntityDetailPage.tsx",
         "frontend/app/catalogue/page.tsx",
         "frontend/app/cockpit/my-tasks/page.tsx",
@@ -3722,6 +3769,7 @@
       "en": "en-GB",
       "files": [
         "frontend/app/administration/logs/page.tsx",
+        "frontend/app/administration/users/AccessTokens.tsx",
         "frontend/app/cockpit/my-tasks/page.tsx",
         "frontend/app/operations/decisions/page.tsx",
         "frontend/app/operations/page.tsx",
@@ -3738,6 +3786,15 @@
       "en": "en-US",
       "files": [
         "frontend/app/operations/page.tsx"
+      ]
+    },
+    {
+      "key": "ui.generated.english.1097io",
+      "source": "English",
+      "cs": "English",
+      "en": "English",
+      "files": [
+        "frontend/app/install/page.tsx"
       ]
     },
     {
@@ -3778,7 +3835,8 @@
       "files": [
         "frontend/app/c3/capability-map/CapabilityMapPage.tsx",
         "frontend/app/components/MobileNav.tsx",
-        "frontend/app/components/NavGlobalSearch.tsx"
+        "frontend/app/components/NavGlobalSearch.tsx",
+        "frontend/features/serviceMap/usePointerDrag.ts"
       ]
     },
     {
@@ -12109,6 +12167,7 @@
         "frontend/app/administration/installation/page.tsx",
         "frontend/app/administration/logs/page.tsx",
         "frontend/app/administration/page.tsx",
+        "frontend/app/administration/users/AccessTokens.tsx",
         "frontend/app/administration/users/page.tsx",
         "frontend/app/administration/web/OidcStatus.tsx",
         "frontend/app/administration/web/page.tsx",
@@ -12132,6 +12191,7 @@
         "frontend/app/c3/technology-interactions/page.tsx",
         "frontend/app/capabilities/[slug]/page.tsx",
         "frontend/app/capabilities/page.tsx",
+        "frontend/app/capabilities/service-map/page.tsx",
         "frontend/app/catalogue/page.tsx",
         "frontend/app/cockpit/my-tasks/page.tsx",
         "frontend/app/components/AppShell.tsx",
@@ -12193,6 +12253,10 @@
         "frontend/features/graph/exportGraphPdf.ts",
         "frontend/features/graph/useGraphLayout.ts",
         "frontend/features/install/installStatus.ts",
+        "frontend/features/serviceMap/CanvasView.tsx",
+        "frontend/features/serviceMap/MapView.tsx",
+        "frontend/features/serviceMap/usePointerDrag.ts",
+        "frontend/features/serviceMap/useServiceMap.ts",
         "frontend/features/theme/ThemeContext.tsx"
       ]
     },

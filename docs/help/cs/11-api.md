@@ -67,6 +67,8 @@ API je smlouva mezi S3C Managerem a okolními systémy. V enterprise prostředí
 | `/taxonomy/c3/:uuid` | DELETE | `uuid` | Smazání/deaktivace C3 položky. | admin |
 | `/taxonomy/mapping/:serviceId` | GET | `serviceId` | Mapování služby na C3. | read |
 | `/taxonomy/mapping/:serviceId` | PUT | `c3_uuid`, `mapping_type_code`, `is_primary`, `mapping_note` | Upsert service C3 mappingu. | editor/admin |
+| `/taxonomy/mapping` | PUT | `changes: [{ service_id, c3_uuid, from, to }]` | Hromadná změna vazeb z mapy, všechno nebo nic. Role: `primary`, `supporting`, `null`. | editor/admin |
+| `/capabilities/service-map` | GET |  | Služby, schopnosti, vazby a povinné závislosti. | read |
 | `/capabilities/lvl3` | GET | filters podle implementace. | L3 capability list. | read |
 | `/capabilities/coverage` | GET | `spiral`, `domain`, `lifecycle`, `owner`, `readiness` | Pokrytí schopností. | read |
 | `/capabilities/gaps` | GET | spiral/domain/owner/readiness filters. | Capability gaps. | read |

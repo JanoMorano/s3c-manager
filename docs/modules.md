@@ -249,16 +249,13 @@ management workflows must still function without C3.
   - `middleware/src/modules/c3-taxonomy/routes.js`
   - `middleware/src/modules/management/routes.js`
 - Backend module API payloads are serialized through
-  `middleware/src/modules/module-serialization.js`, so `/install/modules`,
-  `/install/status`, and `/install/summary` expose the same manifest fields.
+  `middleware/src/modules/module-serialization.js`, so
+  `/install/status` and `/install/summary` expose the same manifest fields.
 - Frontend route ownership lives in `frontend/features/modules/manifest.ts`.
 - Frontend domain ownership lives in
   `frontend/features/modules/domain-modules.ts`.
-- The install wizard module step calls `/api/v1/install/modules` and renders the
-  returned module plan instead of hard-coding the Service Catalogue/C3 pair.
-- The install wizard stepper/content dispatch is driven by
-  `INSTALL_WIZARD_MANIFEST` in `frontend/app/install/page.tsx`; module content is
-  loaded from the backend module manifest payload.
+- The install wizard (`frontend/app/install/page.tsx`) offers the optional C3 module.
+  `POST /api/v1/install/enable-c3` turns it on after the installation.
 - `/api/v1/install/status` and `/api/v1/install/summary` return module
   registry state enriched with manifest metadata such as kind, dependencies,
   optional integrations, route prefixes, and DB slices.
