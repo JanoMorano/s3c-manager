@@ -505,7 +505,6 @@ test('service detail renders Service 360 readiness and action cockpit', async ({
   await expect(page.getByText('Owner review is missing.')).toBeVisible();
   await expect(page.getByText('Primary capability is not complete.')).toBeVisible();
   await expect(page.getByText('1 out / 1 in')).toBeVisible();
-  await expect(page.getByLabel('Service relationship overview').getByText('Provide Identity Services')).toBeVisible();
 
   const ownerAction = page.getByRole('link', { name: /confirm owner/i });
   await expect(ownerAction).toHaveAttribute('href', '/services/SVC-IAM/edit#ownership');

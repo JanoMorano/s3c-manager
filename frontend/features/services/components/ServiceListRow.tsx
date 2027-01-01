@@ -1,142 +1,89 @@
-/**
- * §6.2 ServiceListRow — main catalogue list.
- * Columns: Service | Lifecycle | Owner | Readiness | Capability | Next action
- */
+/** One service in the list: Service | State | Owner | Completeness | Next step. */
 import Link from '@/app/components/AppLink';
-import { StatusPill } from './StatusPill';
-import { ProgressBar } from '@/design-system/controls';
+import { useT } from '@/app/i18n/useI18n';
+import { useRole } from '@/features/auth/useRole';
 import { cn } from '@/shared/utils/cn';
 import type { ServiceListItem } from '../model/service.types';
 import type { SortField, SortOrder } from '../api/services.api';
+import { ruleFixHref, ruleResource } from '../readinessRules';
 import styles from './ServiceListRow.module.css';
+
+const LIFECYCLE: Record<string, 'draft' | 'live' | 'deprecated' | 'retired'> = {
+  active: 'live', live: 'live', published: 'live', retiring: 'deprecated', deprecated: 'deprecated', retired: 'retired',
+};
 
 function hasC3Mapping(service: ServiceListItem) {
   if (service.has_c3_mapping != null) return service.has_c3_mapping === true || service.has_c3_mapping === 1;
   return (service.c3_mapping_count ?? 0) > 0;
 }
 
-function readinessTone(score: number): 'success' | 'warning' | 'danger' {
-  if (score >= 80) return 'success';
-  if (score >= 50) return 'warning';
-  return 'danger';
+/** First rule that the user can fix, or null. */
+function firstGap(service: ServiceListItem, owner: string | null, canChange: (resource: string) => boolean) {
+  const gaps: Array<[string, boolean]> = [
+    ['service_has_owner', !owner],
+    ['service_has_primary_capability_mapping', !hasC3Mapping(service)],
+    ['service_has_sla', service.sla_availability == null && (service.completeness_score ?? 100) < 80],
+  ];
+  return gaps.find(([rule, missing]) => missing && canChange(ruleResource(rule)))?.[0] ?? null;
 }
 
-function readinessLabel(score: number, service: ServiceListItem) {
-  if (score < 50) return `${score}% · blocker`;
-  if (score < 80) return `${score}% · warning`;
-  if (!service.short_description) return `${score}% · summary`;
-  return `${score}% · ready`;
-}
-
-function ownerLabel(service: ServiceListItem) {
-  return service.service_owner ?? service.vlastnik ?? service.manager ?? null;
-}
-
-function capabilityLabel(service: ServiceListItem) {
-  return service.primary_capability_title ?? service.primary_capability_code ?? (hasC3Mapping(service) ? 'Mapped capability' : null);
-}
-
-function nextAction(service: ServiceListItem) {
-  const score = service.completeness_score ?? 0;
-  if (!ownerLabel(service)) return 'Přiřadit ownera';
-  if (!hasC3Mapping(service)) return 'Doplnit capability';
-  if (score < 50) return 'Doplnit readiness';
-  if (score < 80) return 'Spustit review';
-  if (service.lifecycle_state === 'deprecated') return 'Ověřit náhradu';
-  return 'Otevřít';
-}
-
-interface ServiceListRowProps {
-  service: ServiceListItem;
-  selected?: boolean;
-}
-
-export function ServiceListRow({ service, selected }: ServiceListRowProps) {
-  const score = service.completeness_score ?? 0;
-  const owner = ownerLabel(service);
-  const capability = capabilityLabel(service);
+export function ServiceListRow({ service }: { service: ServiceListItem }) {
+  const t = useT();
+  const { canSee, canChange } = useRole();
+  const score = service.completeness_score;
+  const owner = service.service_owner ?? service.vlastnik ?? service.manager ?? null;
+  const stage = LIFECYCLE[service.lifecycle_state ?? service.service_status ?? ''] ?? 'draft';
+  const href = `/services/${encodeURIComponent(service.service_id)}`;
+  const gap = stage !== 'retired' ? firstGap(service, owner, (resource) => canSee(resource) && canChange(resource)) : null;
 
   return (
-    <Link
-      href={`/services/${service.service_id}`}
-      className={cn(styles.row, selected && styles.selected)}
-    >
-      <div className={styles.colService}>
-        <span className={styles.titleLine}>
-          <span className={styles.title}>{service.title}</span>
-          {service.requestable && <span className={styles.requestableChip}>Requestable</span>}
-        </span>
-        <span className={styles.serviceMeta}>{service.service_id} · {service.service_type ?? 'untyped'} · {service.portfolio_group ?? 'no portfolio'}</span>
-        {service.short_description && <span className={styles.desc}>{service.short_description}</span>}
+    <div className={styles.row}>
+      <div className={styles.service}>
+        <Link href={href} className={styles.title}>{service.title}</Link>
+        <span className={styles.meta}>{[service.service_id, service.service_type].filter(Boolean).join(' · ')}</span>
       </div>
-
-      <div className={styles.colLifecycle}>
-        <StatusPill status={service.lifecycle_state ?? service.service_status ?? 'draft'} size="sm" />
-      </div>
-
-      <div className={styles.colOwner}>
-        {owner ? (
+      <div className={styles.state}>
+        {canSee('service_status_code') ? (
           <>
-            <span className={styles.owner}>{owner}</span>
-            {service.manager && service.manager !== owner && <span className={styles.ownerOrg}>{service.manager}</span>}
+            <span className={cn(styles.dot, styles[stage])} aria-hidden="true" />
+            {t(`service_detail.lifecycle.${stage}`)}
           </>
-        ) : (
-          <span className={styles.ownerMissing}>— bez ownera</span>
+        ) : '—'}
+      </div>
+      <div className={cn(styles.owner, !owner && canSee('ownership') && styles.missing)}>
+        {owner ?? (canSee('ownership') ? t('service_list.no_owner') : '—')}
+      </div>
+      <div className={styles.score}>
+        {score == null ? '—' : (
+          <>
+            <span className={styles.track} aria-hidden="true">
+              <span className={cn(styles.fill, score >= 80 ? styles.good : styles.poor)} style={{ width: `${score}%` }} />
+            </span>
+            {Math.round(score)} %
+          </>
         )}
       </div>
-
-      <div className={styles.colReadiness}>
-        <ProgressBar value={score} tone={readinessTone(score)} label={`${service.title} readiness`} />
-        <span className={styles.readinessText}>{readinessLabel(score, service)}</span>
+      <div className={styles.next}>
+        <Link href={gap ? ruleFixHref(service.service_id, gap) : href}>{t(gap ? `readiness.fix.${gap}` : 'common.open')}</Link>
       </div>
-
-      <div className={styles.colCapability}>
-        {capability ? (
-          <span className={styles.capability}>{capability}</span>
-        ) : (
-          <span className={styles.capabilityMissing}>— nemapováno</span>
-        )}
-      </div>
-
-      <div className={styles.colNextAction}>
-        <span>{nextAction(service)} →</span>
-      </div>
-    </Link>
+    </div>
   );
 }
 
-// ── Header row ────────────────────────────────────────────────────────────────
-export function ServiceListHeader({
-  sort,
-  order,
-  onSort,
-}: {
-  sort: SortField;
-  order: SortOrder;
-  onSort: (field: SortField) => void;
-}) {
-  const label = (field: SortField, text: string) => {
-    const active = sort === field;
-    const suffix = active ? (order === 'ASC' ? ' ↑' : ' ↓') : '';
-    return (
-      <button
-        type="button"
-        className={cn(styles.headerButton, active && styles.headerButtonActive)}
-        onClick={() => onSort(field)}
-      >
-        {text}{suffix}
-      </button>
-    );
-  };
-
+export function ServiceListHeader({ sort, order, onSort }: { sort: SortField; order: SortOrder; onSort: (field: SortField) => void }) {
+  const t = useT();
+  const sortable = (field: SortField, label: string) => (
+    <button type="button" className={cn(styles.sort, sort === field && styles.sorted)} onClick={() => onSort(field)}>
+      {t(label)}{sort === field ? (order === 'ASC' ? ' ↑' : ' ↓') : ''}
+    </button>
+  );
   return (
     <div className={cn(styles.row, styles.header)}>
-      <div className={styles.colService}>{label('title', 'Service')}</div>
-      <div className={styles.colLifecycle}>{label('service_status', 'Lifecycle')}</div>
-      <div className={styles.colOwner}>Owner</div>
-      <div className={styles.colReadiness}>Readiness</div>
-      <div className={styles.colCapability}>Capability</div>
-      <div className={styles.colNextAction}>Next action</div>
+      <div>{sortable('title', 'service_list.column.service')}</div>
+      <div>{sortable('service_status', 'service_list.column.state')}</div>
+      <div>{t('service_list.column.owner')}</div>
+      <div>{t('service_list.column.completeness')}</div>
+      <div>{t('service_list.column.next')}</div>
     </div>
   );
 }

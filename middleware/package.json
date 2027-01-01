@@ -1,6 +1,6 @@
 {
   "name": "service-catalogue-middleware",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "S3C Manager API (Node.js/Express)",
   "main": "src/server.js",
   "scripts": {
@@ -13,6 +13,7 @@
     "test:integration": "node --test --test-concurrency=1 test/integration/*.test.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "bcrypt": "^6.0.0",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
@@ -26,7 +27,8 @@
     "node-cache": "^5.1.2",
     "openid-client": "^6.9.1",
     "pg": "^8.23.1",
-    "winston": "^3.19.0"
+    "winston": "^3.19.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

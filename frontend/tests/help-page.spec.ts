@@ -90,6 +90,13 @@ async function mockAuthenticatedReadyApp(page: import('@playwright/test').Page, 
         body: JSON.stringify({ kpis: [] }),
       });
     }
+    if (url.includes('/api/v1/dashboard/work-queue')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ counts: { total: 0, publishable: 0, blocked: 0, overdue: 0 }, total_items: 0, items: [] }),
+      });
+    }
     if (url.includes('/api/v1/dashboard/inbox')) {
       return route.fulfill({
         status: 200,
@@ -160,7 +167,7 @@ test('help button lives above version and opens Czech Help manual', async ({ pag
   );
   expect(helpOrder).toEqual(['Nápověda']);
   await expect(sidebar.getByRole('link', { name: 'Nápověda', exact: true })).toBeVisible();
-  await expect(sidebar.locator('text=v.1.2')).toBeVisible();
+  await expect(sidebar.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
 
   await sidebar.getByRole('link', { name: 'Nápověda', exact: true }).click({ force: true });
   await expect(page).toHaveURL(/\/help-cs$/);

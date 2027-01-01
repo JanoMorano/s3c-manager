@@ -10,6 +10,8 @@ const { tReq } = require('../utils/i18n');
 const { readCookie } = require('../utils/cookies');
 const { verifyAccessToken, isSessionInvalidated } = require('../services/session.service');
 
+const { applyAccess, buildAccess } = require('../services/access.service');
+
 const ACCESS_COOKIE_NAME = 'sc_access_token';
 
 // A user who must change the password can only reach these endpoints.
@@ -32,7 +34,14 @@ const USER_SELECT = `
         must_change_password,
         sessions_invalid_before,
         preferred_lang,
-        preferred_theme
+        preferred_theme,
+        (
+            SELECT json_agg(json_build_object('scope', p.scope, 'permission', p.permission, 'resource', p.resource))
+            FROM platform.app_user_group ug
+            JOIN platform.app_group g ON g.id = ug.group_id AND g.is_active = TRUE
+            JOIN platform.app_group_permission p ON p.group_id = g.id
+            WHERE lower(ug.user_sub) = lower(users.username)
+        ) AS group_permissions
     FROM platform.users
     WHERE id = $1
 `;
@@ -43,7 +52,9 @@ function isPasswordChangePath(req) {
 
 function normalizeAuthenticatedUser(user) {
     if (!user) return user;
-    return { ...user, preferred_lang: normalizeLocale(user.preferred_lang) };
+    const account = { ...user };
+    delete account.group_permissions;
+    return { ...account, preferred_lang: normalizeLocale(user.preferred_lang) };
 }
 
 /**
@@ -76,6 +87,9 @@ async function requireAuth(req, res, next) {
         if (user.must_change_password && user.auth_provider !== 'ad' && !isPasswordChangePath(req)) {
             return res.status(403).json({ error: tReq(req, 'auth.errors.password_change_required') });
         }
+
+        // Routers nest requireAuth; the response filter is installed once.
+        if (!req.access && !applyAccess(req, res, buildAccess(user.role, user.group_permissions))) return;
 
         next();
     } catch (err) {

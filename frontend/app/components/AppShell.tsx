@@ -5,7 +5,8 @@
  * /install  → fullscreen without navigation or auth guard (install wizard owns its shell).
  * /login    → fullscreen without navigation, but still guarded by install readiness.
  * /help*    → fullscreen in-app manual, guarded like the application.
- * other     → sidebar shell: left sidebar (brand + nav + user) + right column (topbar + page).
+ * other     → sidebar shell: left sidebar (sections) + right column (topbar + section tabs + page);
+ *             on phones the sidebar is replaced with a bottom bar.
  */
 import { usePathname } from 'next/navigation';
 import Link from '@/app/components/AppLink';
@@ -15,6 +16,8 @@ import SidebarNav from './SidebarNav';
 import NavUser from './NavUser';
 import NavHelpCenter from './NavHelpCenter';
 import TopBar from './TopBar';
+import SectionTabs from './SectionTabs';
+import MobileNav from './MobileNav';
 
 // ── Brand mark SVG ─────────────────────────────────────────────────────────
 function BrandMark() {
@@ -88,6 +91,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className={styles.pageColumn}>
 
           <TopBar />
+          <SectionTabs />
 
           {/* Page content */}
           <main id="main-content" className={styles.pageContent} tabIndex={-1}>
@@ -96,6 +100,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         </div>
       </div>
+      <MobileNav />
     </>
   );
 }

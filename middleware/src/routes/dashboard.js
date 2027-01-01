@@ -3,6 +3,9 @@
 const express = require('express');
 const { getPool } = require('../db/pool');
 const { requireAuth } = require('../middleware/auth');
+const { parseIntFilter } = require('../utils/query-filters');
+const { accessOf, canView } = require('../services/access.service');
+const { getReadinessSummary } = require('../services/readiness');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -143,8 +146,7 @@ router.get('/inbox', async (req, res, next) => {
                 WHERE sc.is_deleted = FALSE
                   AND sc.is_stub = FALSE
                   AND (
-                      $1::text IS NULL
-                      OR LOWER(COALESCE(sra.email, '')) = LOWER($1::text)
+                      LOWER(COALESCE(sra.email, '')) = LOWER($1::text)
                       OR LOWER(COALESCE(sra.display_name, '')) = LOWER($2::text)
                   )
             ),
@@ -283,6 +285,82 @@ router.get('/inbox', async (req, res, next) => {
             my_reviews: myReviews.rows,
             my_blockers: items,
             my_decisions: myDecisions.rows,
+        });
+    } catch (err) { next(err); }
+});
+
+// ─── GET /dashboard/work-queue ───────────────────────────────────────────────
+// Everything that waits for somebody: publish-gate blockers, overdue reviews and
+// unverified relations. `mine=true` keeps the services and reviews of the caller.
+// The client translates `kind` and `reason`.
+router.get('/work-queue', async (req, res, next) => {
+    try {
+        const access = accessOf(req);
+        const mine = req.query.mine === 'true';
+        const limit = parseIntFilter(req.query.limit, { fallback: 30, min: 1, max: 200 });
+        const identity = Object.values(getUserIdentity(req)).filter(Boolean).map((value) => value.toLowerCase());
+        const showReadiness = canView(access, 'completeness_score');
+        const showReviews = canView(access, 'governance');
+
+        const [readiness, owned, reviews, serviceReviews, relations] = await Promise.all([
+            getReadinessSummary({ limit: 100000 }),
+            getPool().query(`
+                SELECT DISTINCT sc.service_id
+                FROM data.service_catalog sc
+                JOIN data.service_role_assignment sra ON sra.service_id = sc.id AND sra.valid_to IS NULL
+                WHERE sra.role_code IN ('service_owner', 'owner', 'steward', 'delivery_manager')
+                  AND (LOWER(sra.email) = ANY($1) OR LOWER(sra.display_name) = ANY($1))
+            `, [identity]),
+            getPool().query(`
+                SELECT gr.id, sc.service_id, sc.title, gr.due_at, LOWER(gr.assigned_to) = ANY($1) AS assigned_to_me
+                FROM data.governance_review gr
+                JOIN data.service_catalog sc ON sc.id = gr.service_id AND sc.is_deleted = FALSE AND sc.is_stub = FALSE
+                WHERE gr.status IN ('pending', 'in_review', 'deferred') AND gr.due_at < CURRENT_TIMESTAMP
+            `, [identity]),
+            getPool().query(`
+                SELECT service_id, title, review_due_at AS due_at
+                FROM data.service_catalog
+                WHERE is_deleted = FALSE AND is_stub = FALSE AND review_due_at < CURRENT_TIMESTAMP
+            `),
+            getPool().query(`
+                SELECT COUNT(*)::integer AS count
+                FROM data.service_relation
+                WHERE is_deleted = FALSE AND COALESCE(is_verified, FALSE) = FALSE
+            `),
+        ]);
+
+        const ownedIds = new Set(owned.rows.map((row) => row.service_id));
+        const isMine = (serviceId) => !mine || ownedIds.has(serviceId);
+        const items = [];
+        if (showReadiness) {
+            for (const service of readiness.items.filter((item) => isMine(item.service_id))) {
+                for (const rule of service.rules.filter((item) => item.status === 'failed' && item.blocking)) {
+                    items.push({ kind: 'blocker', reason: rule.rule_key, reason_text: rule.title, service_id: service.service_id, title: service.title, due_at: null });
+                }
+            }
+        }
+        if (showReviews) {
+            const overdue = [
+                ...reviews.rows.filter((row) => isMine(row.service_id) || row.assigned_to_me).map((row) => ({ ...row, reason: 'governance_review_overdue' })),
+                ...serviceReviews.rows.filter((row) => isMine(row.service_id)).map((row) => ({ ...row, reason: 'service_review_overdue' })),
+            ].sort((a, b) => new Date(a.due_at) - new Date(b.due_at));
+            items.push(...overdue.map((row) => ({
+                kind: 'overdue', reason: row.reason, service_id: row.service_id, title: row.title, due_at: row.due_at, review_id: row.id ?? null,
+            })));
+        }
+        if (!mine && canView(access, 'relations') && relations.rows[0].count > 0) {
+            items.push({ kind: 'quality', reason: 'unverified_relations', service_id: null, title: null, due_at: null, count: relations.rows[0].count });
+        }
+
+        res.json({
+            counts: {
+                total: readiness.counts.total,
+                publishable: showReadiness ? readiness.counts.total - readiness.counts.blockers : null,
+                blocked: showReadiness ? readiness.counts.blockers : null,
+                overdue: showReviews ? serviceReviews.rows.length + reviews.rows.length : null,
+            },
+            total_items: items.length,
+            items: items.slice(0, limit),
         });
     } catch (err) { next(err); }
 });

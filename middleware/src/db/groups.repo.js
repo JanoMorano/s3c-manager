@@ -103,6 +103,26 @@ async function setGroupPermissions(groupId, permissions) {
     }
 }
 
+/** User name for a user name, e-mail or numeric id; null when it is unknown or ambiguous. */
+async function resolveUsername(identifier) {
+    const result = await getPlatformPool().query(`
+        SELECT username, lower(username) = lower($1) AS exact
+        FROM platform.users
+        WHERE lower(username) = lower($1) OR lower(email) = lower($1) OR id::text = $1
+    `, [identifier]);
+    const exact = result.rows.find((row) => row.exact);
+    if (exact) return exact.username;
+    return result.rows.length === 1 ? result.rows[0].username : null;
+}
+
+/** Keeps memberships when an administrator renames a user. */
+async function renameMember(oldUsername, newUsername) {
+    await getPlatformPool().query(
+        'UPDATE platform.app_user_group SET user_sub = $2 WHERE lower(user_sub) = lower($1)',
+        [oldUsername, newUsername],
+    );
+}
+
 async function listGroupMembers(groupId) {
     const result = await getPlatformPool().query(`
         SELECT user_sub, assigned_at, assigned_by
@@ -124,7 +144,7 @@ async function addGroupMember(groupId, userSub, assignedBy) {
 async function removeGroupMember(groupId, userSub) {
     const result = await getPlatformPool().query(`
         DELETE FROM platform.app_user_group
-        WHERE group_id = $1 AND user_sub = $2
+        WHERE group_id = $1 AND lower(user_sub) = lower($2)
     `, [groupId, userSub]);
     return result.rowCount > 0;
 }
@@ -142,7 +162,7 @@ async function getUserGroups(userSub) {
         FROM platform.app_user_group ug
         JOIN platform.app_group g ON g.id = ug.group_id
         LEFT JOIN platform.app_group_permission p ON p.group_id = g.id
-        WHERE ug.user_sub = $1
+        WHERE lower(ug.user_sub) = lower($1)
           AND g.is_active = TRUE
         ORDER BY g.group_code, p.scope, p.permission
     `, [userSub]);
@@ -180,5 +200,7 @@ module.exports = {
     listGroupMembers,
     addGroupMember,
     removeGroupMember,
+    resolveUsername,
+    renameMember,
     getUserGroups,
 };

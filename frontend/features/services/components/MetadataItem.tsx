@@ -2,7 +2,7 @@
  * §6.2 MetadataItem — key-value pair. §2.2: metadata = key-value pair.
  * kind: text | link | badge | person | date
  */
-import { format } from 'date-fns';
+import { useI18n } from '@/app/i18n/useI18n';
 import { safeHref } from '@/shared/utils/safeHref';
 import styles from './MetadataItem.module.css';
 
@@ -16,6 +16,7 @@ interface MetadataItemProps {
 }
 
 export function MetadataItem({ label, value, kind = 'text', href }: MetadataItemProps) {
+  const { locale } = useI18n();
   const empty = value == null || value === '';
 
   function renderValue() {
@@ -28,10 +29,9 @@ export function MetadataItem({ label, value, kind = 'text', href }: MetadataItem
           return <a href={safe} target="_blank" rel="noreferrer" className={styles.link}>{String(value)}</a>;
         }
       case 'date':
-        try {
-          return <span>{format(new Date(String(value)), 'dd MMM yyyy')}</span>;
-        } catch {
-          return <span>{String(value)}</span>;
+        {
+          const date = new Date(String(value));
+          return <span>{Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(locale === 'cs' ? 'cs-CZ' : 'en-GB')}</span>;
         }
       case 'person':
         return <span className={styles.person}>{String(value)}</span>;

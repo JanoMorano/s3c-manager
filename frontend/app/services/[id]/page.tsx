@@ -5,19 +5,16 @@
  */
 'use client';
 
-import { use, useEffect, useState, type MouseEvent } from 'react';
+import { use, useEffect, useState } from 'react';
 import Link from '@/app/components/AppLink';
 import { useInstallStatus } from '@/features/install/installStatus';
 import {
   useService, useService360, useServiceOverview, useServiceSla, useServiceRoles, useServiceC3Mappings,
   type ServiceC3Mapping,
 } from '@/features/services/hooks/useServices';
-import { AvailabilityBadge } from '@/features/services/components/AvailabilityBadge';
-import { DomainDotGroup }    from '@/features/services/components/DomainDotGroup';
 import { MetadataItem, MetadataGrid } from '@/features/services/components/MetadataItem';
 import { SlaPanel }          from '@/features/services/components/SlaPanel';
 import { Surface } from '@/design-system/primitives';
-import { Button }  from '@/design-system/controls/Button';
 import { useGovernanceDecisions, useGovernanceReviews } from '@/features/governance/hooks/useGovernance';
 import type {
   ServiceAudiencePolicy,
@@ -30,6 +27,8 @@ import type {
   ServiceRelation,
 } from '@/features/services/model/service.types';
 import { safeHref } from '@/shared/utils/safeHref';
+import { useRole } from '@/features/auth/useRole';
+import { isKnownRule, ruleFixHref, ruleResource } from '@/features/services/readinessRules';
 import { useT } from '@/app/i18n/useI18n';
 import { relationTypeLabelKey } from '@/features/services/relationTypes';
 import styles from './detail.module.css';
@@ -40,7 +39,8 @@ type DetailView = 'overview' | 'request' | 'support' | 'dependencies' | 'governa
 export default function ServiceDetailPage({ params }: Props) {
   const t = useT();
   const { id } = use(params);
-  const { c3Visible } = useInstallStatus();
+  const { c3Visible, managementVisible } = useInstallStatus();
+  const { canEdit, canSee } = useRole();
   const { data: svc, isLoading, error } = useService(id);
   const { data: service360Data } = useService360(id);
   const { data: overviewData, isLoading: overviewLoading, error: overviewError } = useServiceOverview(id);
@@ -52,6 +52,7 @@ export default function ServiceDetailPage({ params }: Props) {
   useEffect(() => {
     const applyHash = () => {
       const hash = window.location.hash.replace('#', '');
+      if (hash === 'overview') setActiveView('overview');
       if (hash === 'request') setActiveView('request');
       if (hash === 'support') setActiveView('support');
       if (hash === 'dependencies') setActiveView('dependencies');
@@ -62,6 +63,11 @@ export default function ServiceDetailPage({ params }: Props) {
     window.addEventListener('hashchange', applyHash);
     return () => window.removeEventListener('hashchange', applyHash);
   }, []);
+
+  const selectView = (view: DetailView) => {
+    setActiveView(view);
+    window.history.replaceState(null, '', view === 'overview' ? window.location.pathname : `#${view}`);
+  };
 
   if (isLoading) return <div className={styles.state}>{t('service_detail.text.loading')}</div>;
   if (error)     return <div className={styles.stateError}>{t('service_detail.text.service_not_found_or_api_unreachable')}</div>;
@@ -82,8 +88,6 @@ export default function ServiceDetailPage({ params }: Props) {
   );
   const requestHref = externalRequestHref;
   const isRequestable = primaryOffering?.requestable ?? businessView?.requestable ?? svc.requestable ?? false;
-  const supportAnchor = '#support';
-  const governanceAnchor = '#governance';
   const editHref = `/services/${id}/edit`;
   const importEvidenceHref = `${editHref}#raw-fields`;
   const hasImportEvidence = Boolean(
@@ -94,25 +98,8 @@ export default function ServiceDetailPage({ params }: Props) {
     svc.created_at_source ||
     svc.modified_at_source
   );
-  const openGovernanceWorkflow = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    setActiveView('governance');
-    window.setTimeout(() => {
-      window.history.replaceState(null, '', '#governance-workflow');
-      document.getElementById('governance-workflow')?.scrollIntoView({ block: 'start' });
-    }, 0);
-  };
   const lifecycleState = overview?.lifecycle.stage_code ?? svc.lifecycle_stage_code ?? businessView?.lifecycle_state ?? svc.lifecycle_state ?? svc.service_status ?? null;
   const normalizedLifecycleStage = normalizeLifecycleState(lifecycleState);
-  const overviewFacts = [
-    { label: t('service_detail.text.requestable'), value: formatBool(t, businessView?.requestable ?? svc.requestable) },
-    { label: t('service_detail.text.lifecycle'), value: formatLifecycleState(t, normalizedLifecycleStage) },
-    { label: t('service_detail.text.primary_offering'), value: primaryOffering?.title ?? primaryOffering?.offering_code ?? t('service_detail.text.not_defined_yet') },
-    { label: t('service_detail.text.support'), value: supportModels[0]?.support_owner_name ?? svc.vlastnik ?? '—' },
-    { label: t('service_detail.text.audience'), value: businessView?.target_audience_summary ?? svc.target_audience_summary ?? audiencePolicies[0]?.audience_type ?? '—' },
-    { label: t('service_detail.text.lead_time'), value: primaryOffering?.lead_time_text ?? businessView?.fulfillment_lead_time_text ?? svc.fulfillment_lead_time_text ?? '—' },
-  ];
-
   const visibleViews = BUSINESS_DETAIL_VIEWS;
 
   return (
@@ -131,39 +118,18 @@ export default function ServiceDetailPage({ params }: Props) {
         </div>
       )}
 
-      {/*
-       * Design exception (LAYOUT_PROPOSAL §11):
-       * Service 360 uses RelationshipStudioHero as a full-canvas hero
-       * instead of the standard <PageHeader>. RelationshipStudioHero
-       * provides the 4-question-card pattern (What / Who / Ready / Depends)
-       * specified in §11 and is the intentional top-of-page anchoring element.
-       * Do NOT add a generic PageHeader above this component.
-       */}
-      <RelationshipStudioHero
-        id={id}
-        service={svc}
-        overview={overview}
-        businessSummary={businessSummary}
-        consumerValue={consumerValue}
-        primaryOffering={primaryOffering}
-        supportModels={supportModels}
-        requestHref={requestHref}
-        supportAnchor={supportAnchor}
-        lifecycleState={lifecycleState}
-        overviewFacts={overviewFacts}
-      />
+      <ServiceHeader service={svc} overview={overview} stage={normalizedLifecycleStage} requestHref={requestHref} editHref={editHref} />
 
       <nav className={styles.viewNav} aria-label={t('service_detail.text.service_detail_views')}>
         {visibleViews.map((view) => (
           <button
             key={view.id}
             type="button"
-            className={`${styles.viewTab} ${view.technical ? styles.viewTabTechnical : ''} ${activeView === view.id ? styles.viewTabActive : ''}`}
-            onClick={() => setActiveView(view.id)}
+            className={`${styles.viewTab} ${activeView === view.id ? styles.viewTabActive : ''}`}
+            aria-pressed={activeView === view.id}
+            onClick={() => selectView(view.id)}
           >
-            <span className={styles.viewTabLabel}>{t(`service_detail.view.${view.id}.label`)}</span>
-            {view.technical && <span className={styles.techBadge}>{t('service_detail.text.tech')}</span>}
-            <span className={styles.viewTabHint}>{t(`service_detail.view.${view.id}.hint`)}</span>
+            {t(`service_detail.view.${view.id}.label`)}
           </button>
         ))}
       </nav>
@@ -175,6 +141,7 @@ export default function ServiceDetailPage({ params }: Props) {
         <div className={styles.main}>
           {activeView === 'overview' && (
             <>
+              <ServiceFacts service={svc} leadTime={primaryOffering?.lead_time_text ?? svc.fulfillment_lead_time_text ?? null} />
               {(businessSummary || svc.detailed_description) && (
                 <Section title={t('service_detail.text.overview')} id="overview">
                   {businessSummary && <p className={styles.prose}>{businessSummary}</p>}
@@ -332,112 +299,30 @@ export default function ServiceDetailPage({ params }: Props) {
         </div>
 
         <aside className={styles.rail} aria-label={t('service_detail.text.service_detail_side_panels')}>
-          {activeView !== 'governance' ? (
-            <>
-              <Surface padding="var(--space-4)" className={styles.accentSurface}>
-                <div className={styles.railTitle}>{t('service_detail.text.at_a_glance')}</div>
-                <div className={styles.railItems}>
-                  <MetadataItem label={t('service_detail.text.lifecycle')} value={businessView?.lifecycle_state ?? svc.lifecycle_state ?? svc.service_status} />
-                  <MetadataItem label={t('service_detail.text.request_channel')} value={primaryOffering?.request_channel_type ?? svc.request_channel_type} />
-                  <MetadataItem label={t('service_detail.text.approval')} value={formatBool(t, primaryOffering?.approval_required ?? businessView?.approval_required ?? svc.approval_required)} />
-                  <MetadataItem label={t('service_detail.text.lead_time')} value={primaryOffering?.lead_time_text ?? businessView?.fulfillment_lead_time_text ?? svc.fulfillment_lead_time_text} />
-                  <MetadataItem label={t('service_detail.text.support_owner')} value={supportModels[0]?.support_owner_name ?? svc.vlastnik} />
-                </div>
-              </Surface>
+          <ReadinessCard service={svc} overview={overview} />
 
-              <Surface padding="var(--space-4)" style={{ marginTop: 'var(--space-3)' }}>
-                <div className={styles.railTitle}>{t('service_detail.text.people_coverage')}</div>
-                <div className={styles.railItems}>
-                  <MetadataItem label={t('service_detail.text.owner')} value={svc.service_owner} kind="person" />
-                  <MetadataItem label={t('service_detail.text.area_owner')} value={svc.vlastnik} kind="person" />
-                  <MetadataItem label={t('service_detail.text.delivery_manager')} value={svc.manager} kind="person" />
-                  <MetadataItem label={t('service_detail.text.audience')} value={businessView?.target_audience_summary ?? svc.target_audience_summary} />
-                  <MetadataItem label={t('service_detail.text.portfolio')} value={svc.portfolio_group_name ?? svc.portfolio_group} />
-                </div>
-              </Surface>
+          <Surface padding="var(--space-4)">
+            <h2 className={styles.railTitle}>{t('service_detail.text.at_a_glance')}</h2>
+            <div className={styles.railItems}>
+              {canSee('ownership') && <MetadataItem label={t('service_detail.text.owner')} value={svc.service_owner} kind="person" />}
+              {canSee('ownership') && <MetadataItem label={t('service_detail.text.area_owner')} value={svc.vlastnik} kind="person" />}
+              {canSee('ownership') && <MetadataItem label={t('service_detail.text.delivery_manager')} value={svc.manager} kind="person" />}
+              <MetadataItem label={t('service_detail.text.portfolio')} value={svc.portfolio_group_name ?? svc.portfolio_group} />
+              <MetadataItem label={t('service_detail.text.audience')} value={businessView?.target_audience_summary ?? svc.target_audience_summary} />
+              <MetadataItem label={t('service_detail.text.next_review')} value={svc.review_due_at} kind="date" />
+              <MetadataItem label={t('service_detail.text.updated')} value={svc.updated_at} kind="date" />
+            </div>
+          </Surface>
 
-              <Surface padding="var(--space-4)" style={{ marginTop: 'var(--space-3)' }}>
-                <div className={styles.railTitle}>{t('service_detail.text.actions')}</div>
-                <div className={styles.quickLinks}>
-                  {requestHref && <ActionHref href={requestHref}>{t('service_detail.text.open_request_channel')}</ActionHref>}
-                  <a href={supportAnchor}>{t('service_detail.text.jump_to_support')}</a>
-                  <a href={governanceAnchor}>{t('service_detail.text.open_governance')}</a>
-                  <Link href={editHref}>{t('service_detail.text.edit_service')}</Link>
-                </div>
-              </Surface>
-
-              <Surface padding="var(--space-4)" style={{ marginTop: 'var(--space-3)' }}>
-                <div className={styles.railTitle}>{t('service_detail.text.fix_in_context')}</div>
-                <p className={styles.railHint}>{t('service_detail.text.jump_directly_to_the_editor_section_that_owns_th')}</p>
-                <div className={styles.quickLinks}>
-                  <Link href={`${editHref}#ownership`}>{t('service_detail.text.fix_owner')}</Link>
-                  <Link href={`${editHref}#request-access`}>{t('service_detail.text.fix_request_path')}</Link>
-                  <Link href={`${editHref}#c3mapping`}>{t('service_detail.text.fix_c3_mapping')}</Link>
-                  <Link href={importEvidenceHref}>{t('service_detail.text.open_latest_import_evidence')}</Link>
-                  <a href="#governance-workflow" onClick={openGovernanceWorkflow}>{t('service_detail.text.open_governance_decisions')}</a>
-                </div>
-              </Surface>
-
-              {hasImportEvidence && (
-                <Surface padding="var(--space-4)" style={{ marginTop: 'var(--space-3)' }}>
-                  <div className={styles.railTitle}>{t('service_detail.text.import_evidence')}</div>
-                  <div className={styles.railItems}>
-                    <MetadataItem label={t('service_detail.text.source_id')} value={svc.source_local_id ?? svc.source_sp_id} />
-                    <MetadataItem label={t('service_detail.text.source_modified')} value={svc.modified_at_source ?? svc.created_at_source} kind="date" />
-                    <Link href={importEvidenceHref} className={styles.actionInlineLink}>{t('service_detail.text.open_import_source_evidence')}</Link>
-                  </div>
-                </Surface>
-              )}
-            </>
-          ) : (
-            <>
-              <Surface padding="var(--space-4)">
-                <div className={styles.railTitle}>{t('service_detail.text.governance')}</div>
-                <div className={styles.railItems}>
-                  <MetadataItem label={t('service_detail.text.lifecycle')}      value={businessView?.lifecycle_state ?? svc.lifecycle_state ?? svc.service_status} />
-                  <MetadataItem label={t('service_detail.text.completeness')}   value={svc.completeness_score != null ? `${svc.completeness_score}%` : null} />
-                  <MetadataItem label={t('service_detail.text.next_review')}    value={svc.review_due_at} kind="date" />
-                  <MetadataItem label={t('service_detail.text.version')}        value={svc.catalogue_version} />
-                  <MetadataItem label={t('service_detail.text.updated')}        value={svc.updated_at}   kind="date" />
-                  <MetadataItem label={t('service_detail.text.updated_by')}     value={svc.updated_by} />
-                </div>
-              </Surface>
-
-              <Surface padding="var(--space-4)" style={{ marginTop: 'var(--space-3)' }}>
-                <div className={styles.railTitle}>{t('service_detail.text.ownership')}</div>
-                <div className={styles.railItems}>
-                  <MetadataItem label={t('service_detail.text.owner')}         value={svc.service_owner}  kind="person" />
-                  <MetadataItem label={t('service_detail.text.area_owner_2')}    value={svc.vlastnik}       kind="person" />
-                  <MetadataItem label={t('service_detail.text.delivery_mgr')}  value={svc.manager}        kind="person" />
-                </div>
-              </Surface>
-
-              <Surface padding="var(--space-4)" style={{ marginTop: 'var(--space-3)' }}>
-                <div className={styles.railTitle}>{t('service_detail.text.quick_links')}</div>
-                <div className={styles.quickLinks}>
-                  <Link href={`/services/${id}/graph`}>{t('service_detail.text.dependency_graph')}</Link>
-                  <a href="#governance" onClick={() => setActiveView('governance')}>{t('service_detail.text.audit_trail')}</a>
-                  <Link href={`/operations/reviews?service_id=${encodeURIComponent(id)}`}>{t('service_detail.text.governance_reviews')}</Link>
-                  <Link href={`/operations/decisions?service_id=${encodeURIComponent(id)}`}>{t('service_detail.text.governance_decisions')}</Link>
-                  <Link href={`${editHref}#ownership`}>{t('service_detail.text.fix_owner')}</Link>
-                  <Link href={`${editHref}#request-access`}>{t('service_detail.text.fix_request_path')}</Link>
-                  <Link href={`${editHref}#c3mapping`}>{t('service_detail.text.fix_c3_mapping')}</Link>
-                  <Link href={importEvidenceHref}>{t('service_detail.text.open_latest_import_evidence')}</Link>
-                </div>
-              </Surface>
-
-              {hasImportEvidence && (
-                <Surface padding="var(--space-4)" style={{ marginTop: 'var(--space-3)' }}>
-                  <div className={styles.railTitle}>{t('service_detail.text.import_evidence')}</div>
-                  <div className={styles.railItems}>
-                    <MetadataItem label={t('service_detail.text.source_id')} value={svc.source_local_id ?? svc.source_sp_id} />
-                    <MetadataItem label={t('service_detail.text.source_modified')} value={svc.modified_at_source ?? svc.created_at_source} kind="date" />
-                    <Link href={importEvidenceHref} className={styles.actionInlineLink}>{t('service_detail.text.open_import_source_evidence')}</Link>
-                  </div>
-                </Surface>
-              )}
-            </>
-          )}
+          <Surface padding="var(--space-4)">
+            <h2 className={styles.railTitle}>{t('service_detail.text.quick_links')}</h2>
+            <div className={styles.quickLinks}>
+              <Link href={`/services/${id}/graph`}>{t('service_detail.text.dependency_graph')}</Link>
+              {managementVisible && <Link href={`/operations/reviews?service_id=${encodeURIComponent(id)}`}>{t('service_detail.text.governance_reviews')}</Link>}
+              {managementVisible && <Link href={`/operations/decisions?service_id=${encodeURIComponent(id)}`}>{t('service_detail.text.governance_decisions')}</Link>}
+              {hasImportEvidence && canEdit && <Link href={importEvidenceHref}>{t('service_detail.text.open_import_source_evidence')}</Link>}
+            </div>
+          </Surface>
         </aside>
       </div>
     </div>
@@ -445,429 +330,84 @@ export default function ServiceDetailPage({ params }: Props) {
 }
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
-type StudioActionTone = 'success' | 'warning' | 'danger' | 'info';
-
-interface StudioTask {
-  tone: StudioActionTone;
-  title: string;
-  detail: string;
-  href?: string;
-  label?: string;
-}
-
-function RelationshipStudioHero({
-  id,
-  service,
-  overview,
-  businessSummary,
-  consumerValue,
-  primaryOffering,
-  supportModels,
-  requestHref,
-  supportAnchor,
-  lifecycleState,
-  overviewFacts,
-}: {
-  id: string;
+function ServiceHeader({ service, overview, stage, requestHref, editHref }: {
   service: ServiceDetail;
   overview: ServiceOverview | null;
-  businessSummary: string | null | undefined;
-  consumerValue: string | null | undefined;
-  primaryOffering: ServiceOffering | null | undefined;
-  supportModels: ServiceSupportModel[];
+  stage: LifecycleStepCode;
   requestHref: string | null;
-  supportAnchor: string;
-  lifecycleState: string | null;
-  overviewFacts: Array<{ label: string; value: string }>;
+  editHref: string;
 }) {
   const t = useT();
-  const blockers = overview?.readiness?.blockers ?? [];
-  const warnings = overview?.readiness?.warnings ?? [];
-  const relations = overview?.dependencies.total_count ?? service.relation_count ?? service.relations?.length ?? 0;
-  const mandatoryRelations = overview?.dependencies.mandatory_count ?? service.relations?.filter((item) => item.is_mandatory).length ?? 0;
-  const capabilityCount = overview?.capability_mappings.length ?? (service.c3_uuid ? 1 : 0);
-  const primaryCapability = overview?.capability_mappings.find((item) => item.is_primary) ?? overview?.capability_mappings[0] ?? null;
-  const completeness = service.completeness_score ?? (overview?.readiness?.is_publishable ? 100 : null);
-  const portfolioTitle = overview?.portfolio.title ?? overview?.portfolio.code ?? service.portfolio_group_name ?? service.portfolio_group ?? t('service_detail.text.portfolio_missing');
-  const audience = service.business_view?.target_audience_summary ?? service.target_audience_summary ?? t('service_detail.text.audience_policy_missing');
-  const owner = overview?.owners.primary?.display_name ?? service.service_owner ?? service.vlastnik ?? t('service_detail.text.owner_missing');
-  const resolverGroup = supportModels[0]?.resolver_group ?? t('service_detail.text.resolver_group_missing');
-  const steward = overview?.owners.steward?.display_name ?? service.manager ?? t('service_detail.text.steward_missing');
-  const reviewCadence = supportModels[0]?.review_cadence ?? (service.review_due_at ? t('service_detail.review_on', { date: formatDate(service.review_due_at) }) : t('service_detail.text.review_cadence_missing'));
-  const downstreamCount = overview?.dependencies.outgoing_count ?? service.relation_count ?? 0;
-  const upstreamCount = overview?.dependencies.incoming_count ?? 0;
-  const criticalChains = overview?.dependencies.mandatory_count ?? service.relations?.filter((item) => item.is_mandatory).length ?? 0;
-  const topDependencies = (overview?.dependencies.items ?? service.relations ?? [])
-    .slice(0, 3)
-    .map((item) => item.to_title ?? item.to_service_id)
-    .filter(Boolean)
-    .join(', ') || t('service_detail.text.no_dependency_list');
-  const managerSummary = consumerValue ?? businessSummary ?? service.summary ?? t('service_detail.text.service_record_is_ready_for_business_facing_enri');
-  const readinessLabel = blockers.length
-    ? `${blockers.length} open blocker${blockers.length === 1 ? '' : 's'}`
-    : warnings.length
-      ? `${warnings.length} open warning${warnings.length === 1 ? '' : 's'}`
-      : t('service_detail.text.ready_to_run');
-  const taskQueue = buildStudioTasks({
-    id,
-    overview,
-    service,
-    supportModels,
-    requestHref,
-    primaryOffering,
-    blockers,
-    warnings,
-    capabilityCount,
-    t,
-  });
-  const mapNodes = [
-    {
-      label: t('service_detail.text.requester'),
-      value: service.business_view?.target_audience_summary ?? service.target_audience_summary ?? t('service_detail.text.audience_missing'),
-    },
-    {
-      label: t('service_detail.text.owner'),
-      value: overview?.owners.primary?.display_name ?? service.service_owner ?? service.vlastnik ?? t('service_detail.text.owner_missing'),
-    },
-    {
-      label: t('service_detail.text.support'),
-      value: supportModels[0]?.support_owner_name ?? service.vlastnik ?? t('service_detail.text.support_missing'),
-    },
-    {
-      label: t('service_detail.text.capability'),
-      value: primaryCapability?.title ?? service.c3_domain ?? service.c3_reference ?? t('service_detail.text.c3_mapping_missing'),
-    },
-  ];
-
+  const { canEdit, canSee } = useRole();
+  const owner = overview?.owners.primary?.display_name ?? service.service_owner ?? service.vlastnik;
+  const portfolio = overview?.portfolio?.title ?? service.portfolio_group_name ?? service.portfolio_group;
   return (
-    <section className={styles.studioHero} aria-label={t('service_detail.text.service_relationship_overview')}>
-      <div className={styles.studioSummary}>
-        <div className={styles.studioTopline}>
-          <div className={styles.headerMeta}>
-            <span className={styles.serviceId}>{service.service_id}</span>
-            {service.service_type && <span className={styles.typeChip}>{service.service_type}</span>}
-            <LifecycleBadge state={lifecycleState ?? service.service_status ?? null} fallback={t('service_detail.lifecycle.draft')} />
-          </div>
-          <div className={styles.headerActions}>
-            <Link href={`/services/${id}/edit`}><Button size="sm">{t('service_detail.text.edit')}</Button></Link>
-          </div>
-        </div>
-        <span className={styles.studioEyebrow}>{t('service_detail.text.service_relationship_studio')}</span>
-        <h1 className={styles.studioTitle}>{service.title}</h1>
-        <p className={styles.studioLead}>{managerSummary}</p>
-
-        <div className={styles.questionGrid} aria-label={t('service_detail.text.service_360_questions')}>
-          <QuestionCard
-            question={t('service_detail.question.what')}
-            rows={[
-              [t('service_detail.text.purpose'), businessSummary ?? service.summary ?? t('service_detail.text.purpose_missing')],
-              [t('service_detail.text.portfolio'), portfolioTitle],
-              [t('service_detail.text.audience'), audience],
-            ]}
-            href="#overview"
-            linkLabel={t('service_detail.question.read_full')}
-          />
-          <QuestionCard
-            question={t('service_detail.question.who')}
-            rows={[
-              [t('service_detail.text.service_owner'), owner],
-              [t('service_detail.text.resolver_group'), resolverGroup],
-              [t('service_detail.text.steward'), steward],
-              [t('service_detail.text.review_cadence_2'), reviewCadence],
-            ]}
-            href="/operations#owner-load"
-            linkLabel={t('service_detail.question.owner_load')}
-          />
-          <QuestionCard
-            question={t('service_detail.question.ready')}
-            rows={[
-              [t('service_detail.text.readiness'), completeness != null ? `${completeness}%` : t('service_detail.text.unknown')],
-              [t('service_detail.text.blockers'), String(blockers.length)],
-              [t('service_detail.text.warnings'), String(warnings.length)],
-              [t('service_detail.text.exceptions'), overview?.readiness?.rules?.some((rule) => rule.status === 'exception') ? t('service_detail.exceptions.active') : t('service_detail.exceptions.none')],
-            ]}
-            href="#readiness"
-            linkLabel={t('service_detail.question.open_readiness')}
-          />
-          <QuestionCard
-            question={t('service_detail.question.depends')}
-            rows={[
-              [t('service_detail.text.downstream'), countLabel(t, downstreamCount, 'service')],
-              [t('service_detail.text.upstream'), countLabel(t, upstreamCount, 'service')],
-              [t('service_detail.text.critical_chains'), String(criticalChains)],
-              [t('service_detail.text.top'), topDependencies],
-            ]}
-            href="#dependencies"
-            linkLabel={t('service_detail.question.view_relationships')}
-          />
-        </div>
-
-        <div className={styles.studioActions}>
-          {requestHref ? (
-            <ActionHref href={requestHref} className={styles.primaryAction}>{t('service_detail.text.open_request_channel_2')}</ActionHref>
-          ) : (
-            <button type="button" className={styles.primaryActionMuted} disabled>
-              {t('service_detail.text.request_path_missing')}
-            </button>
-          )}
-          {(service.service_owner || service.vlastnik) && (
-            <a
-              href={`mailto:${service.service_owner ?? service.vlastnik}`}
-              className={styles.secondaryAction}
-              title={t('service_detail.contact_name', { name: service.service_owner ?? service.vlastnik ?? '' })}
-            >
-              {t('service_detail.text.contact_owner')}
-            </a>
-          )}
-          <a href={supportAnchor} className={styles.secondaryAction}>{t('service_detail.text.support')}</a>
-          <Link href={`/services/${id}/edit`} className={styles.secondaryAction}>{t('service_detail.text.edit')}</Link>
-        </div>
-
-        {(service.sla_availability != null || service.sla_restoration != null || service.sla_delivery != null) && (
-          <div className={styles.heroSlaStrip} aria-label={t('service_detail.text.sla_commitments')}>
-            <div className={`${styles.heroSlaChip} ${service.sla_availability != null ? styles.heroSlaChip_success : styles.heroSlaChip_muted}`}>
-              <strong>{service.sla_availability != null ? `${service.sla_availability}%` : 'N/A'}</strong>
-              <small>{t('service_detail.text.availability')}</small>
-            </div>
-            <div className={`${styles.heroSlaChip} ${service.sla_restoration != null ? styles.heroSlaChip_warning : styles.heroSlaChip_muted}`}>
-              <strong>{service.sla_restoration_text ?? (service.sla_restoration != null ? `${service.sla_restoration}h` : 'N/A')}</strong>
-              <small>{t('service_detail.text.restoration')}</small>
-            </div>
-            <div className={`${styles.heroSlaChip} ${service.sla_delivery != null ? styles.heroSlaChip_warning : styles.heroSlaChip_muted}`}>
-              <strong>{service.sla_delivery_text ?? (service.sla_delivery != null ? `${service.sla_delivery}d` : 'N/A')}</strong>
-              <small>{t('service_detail.text.delivery')}</small>
-            </div>
-          </div>
-        )}
-
-        <div className={styles.studioMetricGrid} aria-label={t('service_detail.text.service_headline_metrics')}>
-          <StudioMetric value={completeness != null ? `${completeness}%` : 'N/A'} label={t('service_detail.text.completeness')} detail={readinessLabel} tone={blockers.length ? 'danger' : warnings.length ? 'warning' : 'success'} />
-          <StudioMetric value={String(relations)} label={t('service_detail.text.relations')} detail={`${mandatoryRelations} mandatory`} tone={mandatoryRelations ? 'warning' : 'info'} />
-          <StudioMetric value={String(capabilityCount)} label={t('service_detail.text.c3_links')} detail={primaryCapability?.code ?? service.c3_reference ?? t('service_detail.text.no_primary')} tone={capabilityCount ? 'success' : 'warning'} />
-        </div>
+    <header className={styles.pageHeader}>
+      <div className={styles.pageHeading}>
+        <h1>{service.title}</h1>
+        <p>
+          {canSee('service_status_code') && <><strong className={styles[`stage_${stage}`]}>{formatLifecycleState(t, stage)}</strong> · </>}
+          {[service.service_id, portfolio, canSee('ownership') ? owner ? t('service_detail.owned_by', { name: owner }) : t('service_list.no_owner') : null]
+            .filter(Boolean).join(' · ')}
+        </p>
       </div>
-
-      <div className={styles.studioTaskPanel}>
-        <div className={styles.studioPanelHeader}>
-          <div>
-            <span className={styles.studioEyebrow}>{t('service_detail.text.admin_queue')}</span>
-            <h2>{t('service_detail.text.what_needs_attention')}</h2>
-          </div>
-          <span className={`${styles.studioBadge} ${styles[`studioBadge_${blockers.length ? 'danger' : warnings.length ? 'warning' : 'success'}`]}`}>
-            {readinessLabel}
-          </span>
-        </div>
-        <div className={styles.studioTaskList}>
-          {taskQueue.map((task) => (
-            <StudioTaskRow key={task.title} task={task} />
-          ))}
-        </div>
-      </div>
-
-      <RelationshipMap
-        serviceTitle={service.title}
-        nodes={mapNodes}
-        readinessLabel={readinessLabel}
-        primaryOffering={primaryOffering?.title ?? primaryOffering?.offering_code ?? t('service_detail.text.offering_missing')}
-      />
-
-      <div className={styles.studioFactsPanel}>
-        {overviewFacts.map((fact) => (
-          <div key={fact.label} className={styles.heroFact}>
-            <span className={styles.heroFactLabel}>{fact.label}</span>
-            {fact.label === t('service_detail.text.lifecycle')
-              ? <LifecycleBadge state={lifecycleState} fallback={fact.value} />
-              : <span className={styles.heroFactValue}>{fact.value}</span>}
-          </div>
-        ))}
-        <div className={styles.summaryMiniRow}>
-          <SummaryItem label={t('service_detail.text.availability')}>
-            <AvailabilityBadge pct={service.sla_availability} />
-          </SummaryItem>
-          <SummaryItem label={t('service_detail.text.domains')}>
-            <DomainDotGroup domains={service.available_on} />
-          </SummaryItem>
-          <SummaryItem label={t('service_detail.text.review_due')}>
-            {service.review_due_at ? formatDate(service.review_due_at) : 'N/A'}
-          </SummaryItem>
-        </div>
-      </div>
-    </section>
+      {canEdit && <Link href={editHref} className={styles.secondaryAction}>{t('service_detail.text.edit')}</Link>}
+      {requestHref && <ActionHref href={requestHref} className={styles.primaryAction}>{t('service_detail.order')}</ActionHref>}
+    </header>
   );
 }
 
-function buildStudioTasks({
-  id,
-  overview,
-  service,
-  supportModels,
-  requestHref,
-  primaryOffering,
-  blockers,
-  warnings,
-  capabilityCount,
-  t,
-}: {
-  id: string;
-  overview: ServiceOverview | null;
-  service: ServiceDetail;
-  supportModels: ServiceSupportModel[];
-  requestHref: string | null;
-  primaryOffering: ServiceOffering | null | undefined;
-  blockers: string[];
-  warnings: string[];
-  capabilityCount: number;
-  t: Translate;
-}): StudioTask[] {
-  const tasks: StudioTask[] = [];
-  if (blockers.length) {
-    tasks.push({
-      tone: 'danger',
-      title: t('service_detail.task.publish_blockers'),
-      detail: t('service_detail.task.publish_blockers_detail', { count: blockers.length }),
-      href: `/services/${id}/edit#readiness-governance`,
-      label: t('service_detail.task.fix_record'),
-    });
-  } else if (warnings.length) {
-    tasks.push({
-      tone: 'warning',
-      title: t('service_detail.task.warnings'),
-      detail: warnings[0],
-      href: `/services/${id}/edit#readiness-governance`,
-      label: t('service_detail.task.review'),
-    });
-  } else {
-    tasks.push({
-      tone: 'success',
-      title: t('service_detail.task.record_ok'),
-      detail: t('service_detail.task.record_ok_detail'),
-    });
-  }
-
-  tasks.push(requestHref ? {
-    tone: 'success',
-    title: t('service_detail.task.request_ok'),
-    detail: primaryOffering?.title ? t('service_detail.task.request_ok_offering', { offering: primaryOffering.title }) : t('service_detail.task.request_ok_detail'),
-    href: requestHref,
-    label: t('service_detail.task.open_channel'),
-  } : {
-    tone: 'warning',
-    title: t('service_detail.task.request_missing'),
-    detail: t('service_detail.task.request_missing_detail'),
-    href: `/services/${id}/edit#request-access`,
-    label: t('service_detail.task.add_path'),
-  });
-
-  tasks.push(supportModels.length ? {
-    tone: 'success',
-    title: t('service_detail.task.support_ok'),
-    detail: t('service_detail.task.support_ok_detail', { owner: supportModels[0]?.support_owner_name ?? service.vlastnik ?? t('service_detail.task.support') }),
-    href: '#support',
-    label: t('service_detail.task.view_support'),
-  } : {
-    tone: 'warning',
-    title: t('service_detail.task.support_missing'),
-    detail: t('service_detail.task.support_missing_detail'),
-    href: `/services/${id}/edit#support-model`,
-    label: t('service_detail.task.fix_support'),
-  });
-
-  const missingAction = overview?.missing_actions[0];
-  if (missingAction) {
-    tasks.push({
-      tone: missingAction.severity === 'blocker' ? 'danger' : missingAction.severity === 'warning' ? 'warning' : 'info',
-      title: t('service_detail.task.governance'),
-      detail: missingAction.description,
-      href: missingAction.href || `/services/${id}/edit#readiness-governance`,
-      label: t('service_detail.task.open'),
-    });
-  } else {
-    tasks.push(capabilityCount ? {
-      tone: 'success',
-      title: t('service_detail.task.c3_ok'),
-      detail: t('service_detail.task.c3_ok_detail'),
-      href: '#dependencies',
-      label: t('service_detail.task.view_relationships'),
-    } : {
-      tone: 'warning',
-      title: t('service_detail.task.c3_missing'),
-      detail: t('service_detail.task.c3_missing_detail'),
-      href: `/services/${id}/edit#c3mapping`,
-      label: t('service_detail.task.map_c3'),
-    });
-  }
-
-  return tasks.slice(0, 4);
-}
-
-function StudioMetric({ value, label, detail, tone }: { value: string; label: string; detail: string; tone: StudioActionTone }) {
-  return (
-    <div className={`${styles.studioMetric} ${styles[`studioMetric_${tone}`]}`}>
-      <strong>{value}</strong>
-      <span>{label}</span>
-      <small>{detail}</small>
-    </div>
-  );
-}
-
-function StudioTaskRow({ task }: { task: StudioTask }) {
-  const content = (
-    <>
-      <span className={`${styles.taskDot} ${styles[`taskDot_${task.tone}`]}`} />
-      <span className={styles.taskCopy}>
-        <strong>{task.title}</strong>
-        <small>{task.detail}</small>
-      </span>
-      {task.label && <em>{task.label}</em>}
-    </>
-  );
-
-  if (task.href?.startsWith('http')) {
-    return <a href={task.href} target="_blank" rel="noreferrer" className={styles.studioTask}>{content}</a>;
-  }
-
-  if (task.href) {
-    return <Link href={task.href} className={styles.studioTask}>{content}</Link>;
-  }
-
-  return <div className={styles.studioTask}>{content}</div>;
-}
-
-function RelationshipMap({
-  serviceTitle,
-  nodes,
-  readinessLabel,
-  primaryOffering,
-}: {
-  serviceTitle: string;
-  nodes: Array<{ label: string; value: string }>;
-  readinessLabel: string;
-  primaryOffering: string;
-}) {
+function ServiceFacts({ service, leadTime }: { service: ServiceDetail; leadTime: string | null }) {
   const t = useT();
+  const facts = [
+    [t('service_detail.text.availability'), service.sla_availability != null ? `${service.sla_availability} %` : null],
+    [t('service_detail.text.restoration'), service.sla_restoration_text ?? (service.sla_restoration != null ? `${service.sla_restoration} h` : null)],
+    [t('service_detail.text.delivery'), service.sla_delivery_text ?? leadTime],
+  ].filter(([, value]) => value);
+  if (facts.length === 0) return null;
   return (
-    <div className={styles.relationshipPanel}>
-      <div className={styles.studioPanelHeader}>
-        <div>
-          <span className={styles.studioEyebrow}>{t('service_detail.text.relationship_map')}</span>
-          <h2>{t('service_detail.text.how_this_service_fits')}</h2>
-        </div>
-        <span className={styles.studioBadge}>{primaryOffering}</span>
-      </div>
-      <div className={styles.relationshipMap}>
-        <div className={styles.mapNodePrimary}>
-          <span>{t('service_detail.text.service')}</span>
-          <strong>{serviceTitle}</strong>
-          <small>{readinessLabel}</small>
-        </div>
-        {nodes.map((node, index) => (
-          <div key={`${node.label}-${index}`} className={`${styles.mapNode} ${styles[`mapNode_${index}`] ?? ''}`}>
-            <span>{node.label}</span>
-            <strong>{node.value}</strong>
-          </div>
+    <dl className={styles.facts}>
+      {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+  );
+}
+
+/** Publish gate as a checklist; a failed rule links to the editor section that fixes it. */
+function ReadinessCard({ service, overview }: { service: ServiceDetail; overview: ServiceOverview | null }) {
+  const t = useT();
+  const { canChange, canSee } = useRole();
+  const readiness = overview?.readiness;
+  if (!readiness?.rules || !canSee('completeness_score')) return null;
+  const rules = readiness.rules.filter((rule) => ['passed', 'failed', 'exception'].includes(rule.status));
+  const name = (rule: typeof rules[number], kind: 'missing' | 'met') =>
+    isKnownRule(rule.rule_key) ? t(`readiness.${kind}.${rule.rule_key}`) : rule.title;
+  return (
+    <Surface padding="var(--space-4)">
+      <h2 className={styles.readinessTitle}>{t(readiness.is_publishable ? 'readiness.ready' : 'readiness.blocked')}</h2>
+      {service.completeness_score != null && (
+        <p className={styles.railHint}>{t('readiness.completeness', { score: String(Math.round(service.completeness_score)) })}</p>
+      )}
+      <ul className={styles.checklist}>
+        {rules.map((rule) => rule.status === 'failed' ? (
+          <li key={rule.rule_key} className={rule.blocking ? styles.checkFailed : styles.checkWarning}>
+            <span aria-hidden="true">{rule.blocking ? '✕' : '!'}</span>
+            <span>
+              {name(rule, 'missing')}
+              {canChange(ruleResource(rule.rule_key)) && (
+                <Link href={ruleFixHref(service.service_id, rule.rule_key)}>
+                  {isKnownRule(rule.rule_key) ? t(`readiness.fix.${rule.rule_key}`) : t('overview.action.fix')}
+                </Link>
+              )}
+            </span>
+          </li>
+        ) : (
+          <li key={rule.rule_key}>
+            <span aria-hidden="true">✓</span>
+            <span>{name(rule, 'met')}{rule.status === 'exception' ? ` (${t('readiness.exception')})` : ''}</span>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </Surface>
   );
 }
 
@@ -888,33 +428,6 @@ function formatLifecycleState(t: Translate, state: LifecycleStepCode) {
   return t(`service_detail.lifecycle.${state}`);
 }
 
-function QuestionCard({
-  question,
-  rows,
-  href,
-  linkLabel,
-}: {
-  question: string;
-  rows: Array<[string, string]>;
-  href: string;
-  linkLabel: string;
-}) {
-  return (
-    <article className={styles.questionCard}>
-      <h2>{question}</h2>
-      <div className={styles.questionRows}>
-        {rows.map(([key, value]) => (
-          <div key={key} className={styles.questionRow}>
-            <span>{key}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-      <Link href={href} className={styles.questionLink}>{linkLabel} →</Link>
-    </article>
-  );
-}
-
 function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
     <section className={styles.section} id={id}>
@@ -929,15 +442,6 @@ function ActionHref({ href, className, children }: { href: string; className?: s
     return <a href={href} target="_blank" rel="noreferrer" className={className}>{children}</a>;
   }
   return <Link href={href} className={className}>{children}</Link>;
-}
-
-function SummaryItem({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className={styles.summaryItem}>
-      <span className={styles.summaryLabel}>{label}</span>
-      <span className={styles.summaryValue}>{children}</span>
-    </div>
-  );
 }
 
 function Service360Panel({
@@ -1429,30 +933,6 @@ function OperationsPanel({
 }
 
 // ── Lifecycle badge ──────────────────────────────────────────────────────────
-const LIFECYCLE_BADGE_CLASS: Record<string, string> = {
-  draft:        'lifecycleDraft',
-  live:         'lifecycleLive',
-  deprecated:   'lifecycleDeprecated',
-  retired:      'lifecycleRetired',
-  // legacy aliases
-  design:       'lifecycleDraft',
-  under_review: 'lifecycleDraft',
-  approved:     'lifecycleDraft',
-  active:       'lifecycleLive',
-  retiring:     'lifecycleDeprecated',
-};
-
-function LifecycleBadge({ state, fallback }: { state: string | null; fallback: string }) {
-  const t = useT();
-  if (!state) return <span className={styles.heroFactValue}>{fallback}</span>;
-  const normalized = normalizeLifecycleState(state);
-  const cls = LIFECYCLE_BADGE_CLASS[normalized] ?? 'lifecycleDraft';
-  return (
-    <span className={`${styles.lifecycleBadge} ${styles[cls]}`}>
-      {formatLifecycleState(t, normalized)}
-    </span>
-  );
-}
 
 function MiniFact({ label, value }: { label: string; value: string }) {
   return (

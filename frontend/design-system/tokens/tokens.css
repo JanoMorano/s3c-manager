@@ -6,27 +6,27 @@
 
 :root {
   /* ── Base neutrals ────────────────────────────────────────────────────── */
-  --color-bg-canvas:           #f9f9f9;   /* page background */
+  --color-bg-canvas:           #f5f7fa;   /* page background */
   --color-bg-workspace:        #f4f6f9;   /* v2 workspace background */
   --color-bg-surface:          #ffffff;   /* card / panel surface */
   --color-bg-surface-raised:   #ffffff;
-  --color-bg-subtle:           #f4f4f5;   /* hover background */
+  --color-bg-subtle:           #eef2f7;   /* hover background */
   --color-readonly-field:       #f1f5f9;
-  --color-border-default:      #e4e4e7;   /* subtle border (zinc-200) */
-  --color-border-strong:       #d4d4d8;   /* hover / active border */
-  --color-text-primary:        #18181b;   /* near-black (zinc-900) */
-  --color-text-secondary:      #52525b;   /* medium (zinc-600) */
-  --color-text-muted:          #a1a1aa;   /* light (zinc-400) */
+  --color-border-default:      #dbe2ec;   /* subtle border */
+  --color-border-strong:       #c5cedb;   /* hover / active border */
+  --color-text-primary:        #152033;   /* near-black */
+  --color-text-secondary:      #3d4a60;   /* medium */
+  --color-text-muted:          #526077;   /* readable on every surface (6:1) */
 
   /* ── Action ───────────────────────────────────────────────────────────── */
-  --color-action-primary:       #18181b;  /* near-black button */
-  --color-action-primary-hover: #000000;
+  --color-action-primary:       #1d4ed8;  /* primary button */
+  --color-action-primary-hover: #1e40af;
   --color-action-secondary:     #f4f4f5;
   --color-focus-ring:           #2563eb;  /* blue focus ring */
-  --color-sidebar-bg:           #051b34;
+  --color-sidebar-bg:           #0b1f3a;
   --color-sidebar-text:         #f8fafc;
-  --color-sidebar-muted:        #b8c7dc;
-  --color-sidebar-active:       #0f5bd7;
+  --color-sidebar-muted:        #d5dfee;
+  --color-sidebar-active:       #1d4ed8;
   --color-sidebar-active-text:  #ffffff;
   --color-code-bg:              #0f172a;
   --color-code-border:          #263244;
@@ -34,11 +34,11 @@
   --color-code-muted:           #cbd5e1;
 
   /* ── Semantic ─────────────────────────────────────────────────────────── */
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger:  #dc2626;
-  --color-info:    #2563eb;
-  --color-accent:  #2563eb;
+  --color-success: #15803d;
+  --color-warning: #92500a;
+  --color-danger:  #b42318;
+  --color-info:    #1d4ed8;
+  --color-accent:  #1d4ed8;
   --color-purple:  #7c3aed;
   --color-purple-soft: #f2ebff;
   --color-orange:  #f97316;
@@ -84,8 +84,8 @@
 
   /* ── Radius ──────────────────────────────────────────────────────────── */
   --radius-sm:   4px;
-  --radius-md:   6px;
-  --radius-lg:  10px;
+  --radius-md:   8px;
+  --radius-lg:  12px;
   --radius-pill: 999px;
 
   /* ── Elevation — intentionally minimal ──────────────────────────────── */
@@ -97,15 +97,14 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "GeistMono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
-  /* Weight max 500 — heavier weights look heavy against modern neutral surfaces */
-  --text-display:   500 22px/1.25 var(--font-sans);
-  --text-title-lg:  500 18px/1.30 var(--font-sans);
-  --text-title-md:  500 15px/1.35 var(--font-sans);
-  --text-title-sm:  500 13px/1.40 var(--font-sans);
-  --text-body-md:   400 13px/1.55 var(--font-sans);
-  --text-body-sm:   400 12px/1.50 var(--font-sans);
-  --text-label-md:  500 12px/1.30 var(--font-sans);
-  --text-label-sm:  500 11px/1.30 var(--font-sans);
+  --text-display:   700 26px/1.2 var(--font-sans);
+  --text-title-lg:  600 18px/1.30 var(--font-sans);
+  --text-title-md:  600 16px/1.35 var(--font-sans);
+  --text-title-sm:  600 14px/1.40 var(--font-sans);
+  --text-body-md:   400 14px/1.55 var(--font-sans);
+  --text-body-sm:   400 13px/1.50 var(--font-sans);
+  --text-label-md:  500 13px/1.30 var(--font-sans);
+  --text-label-sm:  500 12px/1.30 var(--font-sans);
   --text-mono-sm:   400 11px/1.45 var(--font-mono);
 
   /* Graph series — validated categorical slots (all pairs, CVD-safe). Only three

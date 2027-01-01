@@ -239,6 +239,7 @@ async function findAllDirect({
     reviewDue,
     readiness,
     requestable,
+    identitySearchOnly = false,
     sort = 'title',
     order = 'ASC',
 } = {}) {
@@ -296,7 +297,10 @@ async function findAllDirect({
               AND sao.domain_code = ANY(${bind(domainValues)}::varchar[])
         )`);
     }
-    if (search) {
+    if (search && identitySearchOnly) {
+        const identityPlaceholder = bind(`%${search}%`);
+        filters.push(`(sc.title ILIKE ${identityPlaceholder} OR sc.service_id ILIKE ${identityPlaceholder})`);
+    } else if (search) {
         const searchPlaceholder = bind(`%${search}%`);
         filters.push(`(
             sc.title                      ILIKE ${searchPlaceholder}

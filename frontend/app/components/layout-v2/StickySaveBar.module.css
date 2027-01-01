@@ -121,3 +121,8 @@
     flex: 1;
   }
 }
+
+/* Above the navigation bar on phones. */
+@media (max-width: 760px) {
+  .wrap { bottom: calc(58px + env(safe-area-inset-bottom)); }
+}

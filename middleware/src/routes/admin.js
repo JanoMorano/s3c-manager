@@ -21,6 +21,8 @@ const { checkPassword } = require('../utils/password-policy');
 const { parseIntFilter } = require('../utils/query-filters');
 const { revokeAllSessions } = require('../services/session.service');
 const { isLastActiveAdmin, hasGroupMapping } = require('../services/sso.service');
+const { revokeAll: revokeAllTokens } = require('../services/access-token.service');
+const { renameMember } = require('../db/groups.repo');
 const { tReq } = require('../utils/i18n');
 const { getConfigValues, upsertConfigValue, invalidateConfigValues } = require('../utils/platform-config');
 
@@ -612,9 +614,11 @@ router.put('/users/:id', canAdmin, async (req, res, next) => {
         ]);
 
         const updatedUser = updateRes.rows[0];
+        if (updatedUser.username !== existingUser.username) await renameMember(existingUser.username, updatedUser.username);
         // A reset password, another sign-in method or a disabled account ends open sessions.
         if (password || !isActive || authProvider !== (existingUser.auth_provider ?? 'local')) {
             await revokeAllSessions(id);
+            await revokeAllTokens(id);
         }
         await auditUserChange({ action: 'UPDATE', previousRow: existingUser, currentRow: updatedUser, req });
         res.json(buildUserResponse(updatedUser));

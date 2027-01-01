@@ -425,3 +425,56 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── MCP tokens ─────────────────────────────────────────────────────────────── */
+.mcpBody {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  font: var(--text-body-md);
+}
+
+.mcpBody code { overflow-wrap: anywhere; }
+
+.mcpForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.mcpForm label { display: grid; flex: 1 1 180px; gap: 4px; font: var(--text-label-md); }
+.mcpForm .mcpCheck { display: flex; flex: 0 0 auto; min-height: 44px; align-items: center; gap: 8px; }
+.mcpForm .input,
+.mcpBody .btnPrimary { min-height: 44px; }
+
+.mcpToken {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-md);
+}
+
+.mcpList { list-style: none; }
+
+.mcpList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.mcpList small { display: block; color: var(--color-text-muted); font: var(--text-body-sm); }
+
+.mcpRevoke {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-danger);
+  font: var(--text-title-sm);
+  cursor: pointer;
+}

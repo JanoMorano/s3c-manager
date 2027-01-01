@@ -12,6 +12,7 @@ const audit = require('../db/audit.repo');
 const sessions = require('../services/session.service');
 const oidc = require('../services/oidc.service');
 const sso = require('../services/sso.service');
+const { accessOf, describeAccess } = require('../services/access.service');
 const { readCookie } = require('../utils/cookies');
 const { checkPassword } = require('../utils/password-policy');
 const { normalizeLocale } = require('../../../shared/i18n/locales');
@@ -610,6 +611,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
             role: user.role,
             auth_provider: user.auth_provider ?? 'local',
             must_change_password: mustChangePassword(user),
+            access: describeAccess(accessOf(req)),
             external_principal: user.external_principal ?? null,
             preferred_lang: normalizeLocale(user.preferred_lang),
             preferred_theme: user.preferred_theme ?? 'dark',

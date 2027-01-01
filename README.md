@@ -10,14 +10,14 @@ Lightweight, self-hosted service and capability governance cockpit for organizat
 
 ## What's New in V1.3 - Canonical Data Model, Graphs & Localization
 
-- **Schema runner and baseline:** schema files are applied once with a checksum ledger; fresh installs restore a generated, deterministic baseline and apply only newer files (schema version 3.10.0).
+- **Schema runner and baseline:** schema files are applied once with a checksum ledger; fresh installs restore a generated, deterministic baseline and apply only newer files (schema version 3.11.0).
 - **Simpler data model:** one canonical field per concept (lifecycle stage, review date, portfolio, service-level SLA); import provenance in `service_catalog_source`; the seven C3 link tables merged into `c3_entity_link`. The API keeps its field names (see the upgrade notes).
 - **Graphs:** colour-blind-safe relation encoding, dependency layout with path highlighting, legend, dark-mode minimap, server-side filters and saved node positions per view.
 - **Service editor:** tabs, lifecycle stage select, offerings inheriting request settings from the service.
 - **Localization:** service detail, editor and service graph are fully Czech/English.
 - **Quality:** frontend unit tests in CI, large route and editor files split into modules, fresh-install and CSS fixes.
 
-See [V1.3 Release Notes](docs/releases/v1.3.md) and [CHANGELOG](CHANGELOG.md).
+See [V1.5 Release Notes](docs/releases/v1.5.md) and [CHANGELOG](CHANGELOG.md).
 
 See [Governance Cockpit](docs/governance-cockpit.md) for the end-to-end operating model.
 
@@ -206,6 +206,11 @@ These screenshots are static preview assets. To interact with the product, run t
 - [Modules](docs/modules.md)
 - [Demo Guide](DEMO.md)
 - [Upgrade Guide](docs/upgrade.md)
+- [Single Sign-On](docs/sso.md)
+- [Group Permissions](docs/group-permissions.md)
+- [AI Assistants (MCP)](docs/mcp.md)
+- [V1.5 Release Notes](docs/releases/v1.5.md)
+- [V1.4 Release Notes](docs/releases/v1.4.md)
 - [V1.3 Release Notes](docs/releases/v1.3.md)
 - [V1.2 Release Notes](docs/releases/v1.2.md)
 - [V1.1.2 Release Notes](docs/releases/v1.1.2.md)

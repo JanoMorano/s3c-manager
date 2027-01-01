@@ -10,6 +10,7 @@ const nodeGlobals = {
   console: 'readonly',
   exports: 'writable',
   fetch: 'readonly',
+  AbortSignal: 'readonly',
   global: 'readonly',
   module: 'readonly',
   process: 'readonly',

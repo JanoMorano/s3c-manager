@@ -5,6 +5,8 @@ const request = require('supertest');
 
 jest.mock('../middleware/auth', () => ({ requireAuth: (req, res, next) => next() }));
 jest.mock('../middleware/rbac', () => ({ canAdmin: (req, res, next) => next() }));
+jest.mock('../db/audit.repo', () => ({ log: jest.fn() }));
+jest.mock('../routes/ref', () => ({ TABLES: {} }));
 jest.mock('../db/groups.repo', () => ({ getGroup: jest.fn(async () => null) }));
 
 describe('group routes', () => {

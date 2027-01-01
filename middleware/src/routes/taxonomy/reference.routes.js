@@ -3,8 +3,8 @@
 /** Service catalogue reference data: portfolio groups, service types, domains, service lines and related lists. */
 
 const express = require('express');
+const { canEditRef } = require('../../services/access.service');
 const { getPool } = require('../../db/pool');
-const { canAdmin } = require('../../middleware/rbac');
 const {
     cache,
     invalidateRefCacheKeys,
@@ -89,7 +89,7 @@ router.get('/service-lines', async (req, res, next) => {
 // ref_PortfolioGroup has is_active; DELETE is soft (deactivation, not physical deletion).
 
 // POST /api/v1/taxonomy/portfolio-groups
-router.post('/portfolio-groups', canAdmin, async (req, res, next) => {
+router.post('/portfolio-groups', canEditRef('ref_PortfolioGroup'), async (req, res, next) => {
     try {
         const b = req.body || {};
         if (!b.code || !b.name) return res.status(400).json({ error: 'Pole code a name jsou povinná' });
@@ -117,7 +117,7 @@ router.post('/portfolio-groups', canAdmin, async (req, res, next) => {
 });
 
 // PUT /api/v1/taxonomy/portfolio-groups/:code
-router.put('/portfolio-groups/:code', canAdmin, async (req, res, next) => {
+router.put('/portfolio-groups/:code', canEditRef('ref_PortfolioGroup'), async (req, res, next) => {
     try {
         const { code } = req.params;
         const b = req.body || {};
@@ -155,7 +155,7 @@ router.put('/portfolio-groups/:code', canAdmin, async (req, res, next) => {
 
 // DELETE /api/v1/taxonomy/portfolio-groups/:code (soft — sets is_active = 0)
 // Hard delete is rejected because FK from ServiceCatalog and ref_GlobalServiceGroup would fail.
-router.delete('/portfolio-groups/:code', canAdmin, async (req, res, next) => {
+router.delete('/portfolio-groups/:code', canEditRef('ref_PortfolioGroup'), async (req, res, next) => {
     try {
         const { code } = req.params;
 
@@ -181,7 +181,7 @@ router.delete('/portfolio-groups/:code', canAdmin, async (req, res, next) => {
 // ref_ServiceLine has no is_active; DELETE is hard but FK-protected.
 
 // POST /api/v1/taxonomy/service-lines
-router.post('/service-lines', canAdmin, async (req, res, next) => {
+router.post('/service-lines', canEditRef('ref_ServiceLine'), async (req, res, next) => {
     try {
         const b = req.body || {};
         if (!b.code || !b.name) return res.status(400).json({ error: 'Pole code a name jsou povinná' });
@@ -209,7 +209,7 @@ router.post('/service-lines', canAdmin, async (req, res, next) => {
 });
 
 // PUT /api/v1/taxonomy/service-lines/:code
-router.put('/service-lines/:code', canAdmin, async (req, res, next) => {
+router.put('/service-lines/:code', canEditRef('ref_ServiceLine'), async (req, res, next) => {
     try {
         const { code } = req.params;
         const b = req.body || {};
@@ -250,7 +250,7 @@ router.put('/service-lines/:code', canAdmin, async (req, res, next) => {
 });
 
 // DELETE /api/v1/taxonomy/service-lines/:code  (hard — s FK ochranou)
-router.delete('/service-lines/:code', canAdmin, async (req, res, next) => {
+router.delete('/service-lines/:code', canEditRef('ref_ServiceLine'), async (req, res, next) => {
     try {
         const { code } = req.params;
 

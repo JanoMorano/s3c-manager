@@ -16,10 +16,12 @@ const { serviceScore } = require('../../services/scoring');
 const { getPool, withTransaction } = require('../../db/pool');
 const { DEPENDENCY_RELATION_TYPE_CODES } = require('../../../../shared/service-catalogue/relationTypes');
 const logger = require('../../utils/logger');
+const { accessOf, restrictServicePatch } = require('../../services/access.service');
 const { _normalizeBody, _validateLiveReadiness } = require('./shared');
 
 const router = express.Router();
 
+const DENIED_MESSAGE = 'Vaše skupina nemá oprávnění tato pole měnit.';
 const LIFECYCLE_INPUTS = ['lifecycle_stage_code', 'lifecycle_state', 'service_status'];
 
 class NotPublishableError extends Error {
@@ -63,7 +65,8 @@ router.post('/validate', async (req, res, next) => {
 // ─── POST /services ───────────────────────────────────────────────────────────
 router.post('/', canEdit, async (req, res, next) => {
     try {
-        const body   = _normalizeBody(req.body);
+        const { patch: body, denied } = restrictServicePatch(_normalizeBody(req.body), null, accessOf(req));
+        if (denied.length) return res.status(403).json({ error: DENIED_MESSAGE, fields: denied });
         // A new service is a draft; publishing it goes through the readiness gate.
         if (LIFECYCLE_INPUTS.every((key) => !body[key])) body.lifecycle_stage_code = 'draft';
         const errors = validateCreate(body);
@@ -142,7 +145,8 @@ router.put('/:id', canEdit, async (req, res, next) => {
             });
         }
 
-        const body   = _normalizeBody(input);
+        const { patch: body, denied } = restrictServicePatch(_normalizeBody(input), existing, accessOf(req));
+        if (denied.length) return res.status(403).json({ error: DENIED_MESSAGE, fields: denied });
         const existingOfferings = await offeringsRepo.listByService(existing.id);
         const errors = validateUpdate(body, existing, {
             offeringHasRequestChannel: existingOfferings.some((offering) =>

@@ -7,6 +7,7 @@ const repo = require('../../db/services.repo');
 const audit = require('../../db/audit.repo');
 const { canEdit } = require('../../middleware/rbac');
 const { parseIntFilter } = require('../../utils/query-filters');
+const { SERVICE_SCOPE, accessOf, filterResponse } = require('../../services/access.service');
 const { _csvEscapeCell } = require('./shared');
 
 const router = express.Router();
@@ -44,6 +45,8 @@ router.get('/', async (req, res, next) => {
             reviewDue,
             readiness,
             requestable,
+            // Matches in hidden columns would reveal their content.
+            identitySearchOnly: accessOf(req).view[SERVICE_SCOPE] !== null,
         });
         res.set('X-Total-Count', result.total)
            .set('X-Page', result.page)
@@ -89,11 +92,13 @@ router.get('/export/csv', canEdit, async (req, res, next) => {
             reviewDue,
             readiness,
             requestable,
+            identitySearchOnly: accessOf(req).view[SERVICE_SCOPE] !== null,
         });
 
+        const items = filterResponse(result.items, accessOf(req), { strict: true });
         const rows = [
             ['service_id', 'title', 'service_type', 'service_status', 'portfolio_group', 'service_owner', 'vlastnik', 'manager', 'available_on', 'sla_availability', 'updated_at'],
-            ...result.items.map((item) => [
+            ...items.map((item) => [
                 item.service_id,
                 item.title,
                 item.service_type ?? '',

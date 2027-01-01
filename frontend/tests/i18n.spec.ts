@@ -121,61 +121,11 @@ async function prepareLocale(page, locale: Locale, options: { ready?: boolean; a
 }
 
 async function mockHomeDashboard(page) {
-  await page.route('**/api/v1/stats/dashboard-headline', async (route) => {
+  await page.route('**/api/v1/dashboard/work-queue**', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ kpis: [{ key: 'services_count', value: 0 }] }),
-    });
-  });
-  await page.route('**/api/v1/dashboard/inbox', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        items: [],
-        my_owned_services: [],
-        my_reviews: [],
-        my_blockers: [],
-        my_decisions: [],
-      }),
-    });
-  });
-  await page.route('**/api/v1/dashboard/summary', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        summary: {
-          total_services: 0,
-          services_ready_for_publish: 0,
-          services_blocked_by_readiness: 0,
-          overdue_reviews: 0,
-          uncovered_capabilities: 0,
-          over_covered_capabilities: 0,
-        },
-      }),
-    });
-  });
-  await page.route('**/api/v1/stats/operations', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ sections: { c3_mapping_gap: [], missing_owners: [] } }),
-    });
-  });
-  await page.route('**/api/v1/stats/dashboard', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ summary: { total_services: 0, active_services: 0 } }),
-    });
-  });
-  await page.route('**/api/v1/stats/completeness', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([]),
+      body: JSON.stringify({ counts: { total: 8, publishable: 6, blocked: 2, overdue: 3 }, total_items: 0, items: [] }),
     });
   });
 }
@@ -392,17 +342,17 @@ test('english web settings save fallback stays in english', async ({ page }) => 
 });
 
 for (const locale of ['cs', 'en'] as const) {
-  test(`home page renders current governance cockpit shell in ${locale}`, async ({ page }) => {
+  test(`home page renders the work queue in ${locale}`, async ({ page }) => {
     await prepareLocale(page, locale, { authenticated: true, ready: true });
     await mockHomeDashboard(page);
     await page.goto('/');
 
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(locale === 'cs' ? 'Přehled řízení' : 'Management overview');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(locale === 'cs' ? 'Co dnes vyžaduje zásah' : 'What needs attention today');
     await expect(page.getByText(locale === 'cs'
-      ? 'Stav portfolia, rizik a rozhodnutí v jednom pohledu.'
-      : 'Portfolio, risk, and decision status in one view.')).toBeVisible();
-    await expect(page.getByText('Capability gaps', { exact: true })).toBeVisible();
+      ? 'K publikaci je připraveno 6 z 8 služeb.'
+      : '6 of 8 services are ready to publish.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: locale === 'cs' ? 'Pracovní fronta' : 'Work queue' })).toBeVisible();
   });
 
   test(`install wizard renders localized chrome in ${locale}`, async ({ page }) => {

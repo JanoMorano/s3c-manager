@@ -9,6 +9,7 @@ import type { BadgeVariant } from '@/design-system/controls';
 import { authHeaders } from '@/features/services/api/services.api';
 import { useReadinessSummary } from '@/features/governance/hooks/useGovernance';
 import type { ServiceReadiness, ReadinessRuleResult } from '@/features/services/model/service.types';
+import { useRole } from '@/features/auth/useRole';
 import styles from '../../dashboard/dashboard.module.css';
 import govStyles from '../governance.module.css';
 
@@ -199,6 +200,7 @@ function readinessFilterHref(filter: ReadinessFilter, ownerFilter: string) {
 export default function ReadinessQueuePage() {
   const searchParams = useSearchParams();
   const ownerFilter = searchParams?.get('owner') ?? '';
+  const { isAdmin } = useRole();
   const requestedFilter = resolveReadinessFilter(searchParams?.get('filter'));
   const { data, isLoading, error, mutate } = useReadinessSummary({ limit: 200, owner: ownerFilter || undefined });
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
@@ -334,7 +336,7 @@ export default function ReadinessQueuePage() {
               ) : null}
             </div>
           ) : null}
-          {selectedItem && selectedRule?.status === 'failed' ? (
+          {isAdmin && selectedItem && selectedRule?.status === 'failed' ? (
             <ExceptionForm serviceId={selectedItem.service_id} rule={selectedRule} onSaved={async () => { await mutate(); }} />
           ) : null}
         </aside>

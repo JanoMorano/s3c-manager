@@ -20,8 +20,35 @@ const router  = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { canAdmin }    = require('../middleware/rbac');
 const repo = require('../db/groups.repo');
+const audit = require('../db/audit.repo');
+const { TABLES: REF_TABLES } = require('./ref');
+const { C3_SCOPE, SERVICE_RESOURCES, SERVICE_SCOPE } = require('../services/access.service');
 
 router.use(requireAuth, canAdmin);
+
+const C3_RESOURCES = {
+    view_column: ['c3_domain', 'c3_level', 'c3_type', 'c3_parent_uuid', 'is_primary', 'sync_status', 'last_synced_at', 'modification_date', 'revised', 'notes'],
+};
+
+function isKnownPermission(permission) {
+    const { scope, permission: kind, resource } = permission ?? {};
+    if (kind === 'edit_ref') return scope === SERVICE_SCOPE && Object.hasOwn(REF_TABLES, resource);
+    if (scope === SERVICE_SCOPE) return ['view_column', 'edit_column'].includes(kind) && (resource === 'title' || SERVICE_RESOURCES.includes(resource));
+    return scope === C3_SCOPE && (C3_RESOURCES[kind] ?? []).includes(resource);
+}
+
+function auditGroup(req, group, action, oldValues, newValues) {
+    return audit.log({
+        tableName: 'AppGroup',
+        recordId: group.id,
+        recordLabel: group.group_code ?? null,
+        action,
+        oldValues,
+        newValues,
+        performedBy: req.user?.username || 'system',
+        clientIp: req.ip || null,
+    });
+}
 
 // Group ids are integers; anything else is a bad request, not a database error.
 router.param('id', (req, res, next, id) => {
@@ -89,15 +116,15 @@ router.put('/groups/:id/permissions', async (req, res, next) => {
         if (!Array.isArray(permissions))
             return res.status(400).json({ error: 'permissions musí být pole' });
 
-        const VALID_SCOPES = ['service_catalogue', 'c3_taxonomy'];
-        const VALID_PERMS  = ['view_column', 'edit_column', 'edit_ref'];
-
         for (const p of permissions) {
-            if (!VALID_SCOPES.includes(p.scope) || !VALID_PERMS.includes(p.permission) || !p.resource)
+            if (!isKnownPermission(p))
                 return res.status(400).json({ error: `Neplatná permission: ${JSON.stringify(p)}` });
         }
 
+        const before = await repo.getGroup(Number(req.params.id));
+        if (!before) return res.status(404).json({ error: 'Skupina nenalezena' });
         await repo.setGroupPermissions(Number(req.params.id), permissions);
+        await auditGroup(req, before, 'UPDATE', { permissions: before.permissions }, { permissions });
         res.json({ ok: true, count: permissions.length });
     } catch (err) { next(err); }
 });
@@ -115,8 +142,14 @@ router.post('/groups/:id/members', async (req, res, next) => {
         const { user_sub } = req.body;
         if (!user_sub)
             return res.status(400).json({ error: 'user_sub je povinný' });
-        await repo.addGroupMember(Number(req.params.id), user_sub, req.user?.username);
-        res.status(201).json({ ok: true });
+        const group = await repo.getGroup(Number(req.params.id));
+        if (!group) return res.status(404).json({ error: 'Skupina nenalezena' });
+        // Membership is stored by user name, whatever identifier was entered.
+        const username = await repo.resolveUsername(String(user_sub).trim());
+        if (!username) return res.status(404).json({ error: 'Uživatel s tímto jménem nebo e-mailem neexistuje.' });
+        await repo.addGroupMember(group.id, username, req.user?.username);
+        await auditGroup(req, group, 'UPDATE', null, { member_added: username });
+        res.status(201).json({ ok: true, user_sub: username });
     } catch (err) { next(err); }
 });
 
@@ -124,6 +157,7 @@ router.delete('/groups/:id/members/:userSub', async (req, res, next) => {
     try {
         const ok = await repo.removeGroupMember(Number(req.params.id), req.params.userSub);
         if (!ok) return res.status(404).json({ error: 'Member nenalezen' });
+        await auditGroup(req, { id: Number(req.params.id) }, 'UPDATE', { member_removed: req.params.userSub }, null);
         res.json({ ok: true });
     } catch (err) { next(err); }
 });

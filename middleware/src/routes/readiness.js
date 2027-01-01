@@ -2,7 +2,7 @@
 
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
-const { canView, canEdit } = require('../middleware/rbac');
+const { canView, canAdmin } = require('../middleware/rbac');
 const readinessRepo = require('../db/readiness.repo');
 const audit = require('../db/audit.repo');
 const {
@@ -40,7 +40,7 @@ router.get('/summary', async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
-router.post('/services/:id/exceptions', canEdit, async (req, res, next) => {
+router.post('/services/:id/exceptions', canAdmin, async (req, res, next) => {
     try {
         const ruleKey = parseTextFilter(req.body?.rule_key || req.body?.ruleKey, { maxLength: 120 });
         const reason = parseTextFilter(req.body?.reason, { maxLength: 1000 });
@@ -71,7 +71,7 @@ router.post('/services/:id/exceptions', canEdit, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
-router.delete('/services/:id/exceptions/:ruleKey', canEdit, async (req, res, next) => {
+router.delete('/services/:id/exceptions/:ruleKey', canAdmin, async (req, res, next) => {
     try {
         const removed = await readinessRepo.deleteException(req.params.id, req.params.ruleKey);
 

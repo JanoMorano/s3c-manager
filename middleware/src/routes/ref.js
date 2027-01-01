@@ -17,7 +17,7 @@
 const express = require('express');
 const router  = express.Router();
 const { requireAuth } = require('../middleware/auth');
-const { canAdmin }    = require('../middleware/rbac');
+const { canEditRef } = require('../services/access.service');
 const { getPool } = require('../db/pool');
 
 // ─── Allowed table whitelist + column metadata ────────────────────────────────
@@ -229,7 +229,7 @@ router.get('/:table', requireAuth, async (req, res, next) => {
 });
 
 // ─── POST /api/v1/ref/:table ──────────────────────────────────────────────────
-router.post('/:table', requireAuth, canAdmin, async (req, res, next) => {
+router.post('/:table', requireAuth, canEditRef((req) => req.params.table), async (req, res, next) => {
     try {
         const meta = TABLES[req.params.table];
         if (!meta) return res.status(404).json({ error: 'Tabulka nenalezena' });
@@ -255,7 +255,7 @@ router.post('/:table', requireAuth, canAdmin, async (req, res, next) => {
 });
 
 // ─── PUT /api/v1/ref/:table/:code ─────────────────────────────────────────────
-router.put('/:table/:code', requireAuth, canAdmin, async (req, res, next) => {
+router.put('/:table/:code', requireAuth, canEditRef((req) => req.params.table), async (req, res, next) => {
     try {
         const meta = TABLES[req.params.table];
         if (!meta) return res.status(404).json({ error: 'Tabulka nenalezena' });
@@ -279,7 +279,7 @@ router.put('/:table/:code', requireAuth, canAdmin, async (req, res, next) => {
 });
 
 // ─── DELETE /api/v1/ref/:table/:code ─────────────────────────────────────────
-router.delete('/:table/:code', requireAuth, canAdmin, async (req, res, next) => {
+router.delete('/:table/:code', requireAuth, canEditRef((req) => req.params.table), async (req, res, next) => {
     try {
         const meta = TABLES[req.params.table];
         if (!meta) return res.status(404).json({ error: 'Tabulka nenalezena' });

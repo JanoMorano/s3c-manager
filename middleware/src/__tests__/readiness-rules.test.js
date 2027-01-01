@@ -3,7 +3,7 @@
 const express = require('express');
 const request = require('supertest');
 
-let mockCanEditAllows = true;
+let mockCanAdminAllows = true;
 
 jest.mock('../middleware/auth', () => ({
     requireAuth: (req, res, next) => {
@@ -14,8 +14,8 @@ jest.mock('../middleware/auth', () => ({
 
 jest.mock('../middleware/rbac', () => ({
     canView: (req, res, next) => next(),
-    canEdit: (req, res, next) => {
-        if (!mockCanEditAllows) return res.status(403).json({ error: 'Forbidden' });
+    canAdmin: (req, res, next) => {
+        if (!mockCanAdminAllows) return res.status(403).json({ error: 'Forbidden' });
         return next();
     },
 }));
@@ -171,7 +171,7 @@ describe('readiness rule evaluation', () => {
 describe('readiness routes', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        mockCanEditAllows = true;
+        mockCanAdminAllows = true;
     });
 
     function buildApp() {
@@ -252,9 +252,9 @@ describe('readiness routes', () => {
         }));
     });
 
-    test('POST /services/:id/exceptions requires edit access', async () => {
+    test('POST /services/:id/exceptions requires the administrator role', async () => {
         const repo = require('../db/readiness.repo');
-        mockCanEditAllows = false;
+        mockCanAdminAllows = false;
 
         const response = await request(buildApp())
             .post('/api/v1/readiness/services/SVC-IAM/exceptions')

@@ -416,3 +416,12 @@
 }
 
 .loading { color: var(--color-text-muted); padding: 2rem 0; }
+
+.permIntro,
+.permHint {
+  color: var(--color-text-muted);
+  font: var(--text-body-sm);
+}
+
+.permIntro { max-width: 80ch; margin-bottom: var(--space-4); }
+.permHint { margin-bottom: var(--space-2); }

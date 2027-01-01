@@ -3,6 +3,9 @@
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useState, useEffect } from 'react'
+import useSWR from 'swr'
+import { useT } from '@/app/i18n/useI18n'
+import { apiFetch } from '@/features/services/api/services.api'
 import { useGroup } from '@/features/admin/hooks/useGroups'
 import {
   updateGroup,
@@ -10,7 +13,7 @@ import {
   addGroupMember,
   removeGroupMember,
 } from '@/features/admin/api/groups.api'
-import { PERMISSION_SECTIONS } from '@/features/admin/constants/permissionResources'
+import { PERMISSION_SECTIONS, supportedPermissionKeys } from '@/features/admin/constants/permissionResources'
 import type { GroupPermission, GroupMember } from '@/features/admin/types/groups.types'
 import styles from '../groups.module.css'
 
@@ -22,7 +25,11 @@ export default function GroupDetailPage() {
   const groupId = Number.isFinite(groupIdRaw) && groupIdRaw > 0 ? groupIdRaw : null
   const { group, isLoading, error, mutate } = useGroup(groupId)
 
+  const t = useT()
   const [activeTab, setActiveTab] = useState<Tab>('info')
+  const { data: users } = useSWR<Array<{ username: string; display_name: string | null; role: string; is_active: boolean }>>(
+    activeTab === 'members' ? '/api/v1/admin/users' : null, apiFetch,
+  )
 
   // ── Info panel state ────────────────────────────────────────────────────
   const [groupName,    setGroupName]    = useState('')
@@ -65,8 +72,7 @@ export default function GroupDetailPage() {
   /* eslint-disable react-hooks/set-state-in-effect -- U5: permissions checkboxes mirror persisted group permissions before editing. */
   useEffect(() => {
     if (group?.permissions) {
-      const keys = group.permissions.map(p => `${p.scope}|${p.permission}|${p.resource}`)
-      setCheckedPerms(new Set(keys))
+      setCheckedPerms(new Set(supportedPermissionKeys(group.permissions)))
     }
   }, [group])
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -81,18 +87,18 @@ export default function GroupDetailPage() {
     })
   }
 
-  function selectAll(scope: string, permission: string, resources: ReadonlyArray<{ key: string }>) {
+  function selectAll(scope: string, permission: string, resources: readonly string[]) {
     setCheckedPerms(prev => {
       const next = new Set(prev)
-      resources.forEach(r => next.add(`${scope}|${permission}|${r.key}`))
+      resources.forEach(r => next.add(`${scope}|${permission}|${r}`))
       return next
     })
   }
 
-  function deselectAll(scope: string, permission: string, resources: ReadonlyArray<{ key: string }>) {
+  function deselectAll(scope: string, permission: string, resources: readonly string[]) {
     setCheckedPerms(prev => {
       const next = new Set(prev)
-      resources.forEach(r => next.delete(`${scope}|${permission}|${r.key}`))
+      resources.forEach(r => next.delete(`${scope}|${permission}|${r}`))
       return next
     })
   }
@@ -166,10 +172,6 @@ export default function GroupDetailPage() {
       <Link href="/administration/groups" className={styles.btnSecondary}>← Zpět</Link>
     </div>
   )
-
-  // Group PERMISSION_SECTIONS by scope for rendering
-  const scSections  = PERMISSION_SECTIONS.filter(s => s.scope === 'service_catalogue')
-  const c3Sections  = PERMISSION_SECTIONS.filter(s => s.scope === 'c3_taxonomy')
 
   return (
     <div className={styles.shell}>
@@ -268,35 +270,22 @@ export default function GroupDetailPage() {
             </div>
           )}
 
-          {/* Service Catalogue */}
-          <div className={styles.permScope}>
-            <h2 className={styles.permScopeTitle}>Service Catalogue</h2>
-            {scSections.map(section => (
-              <PermSection
-                key={`${section.scope}-${section.permission}`}
-                section={section}
-                checkedPerms={checkedPerms}
-                onToggle={togglePerm}
-                onSelectAll={selectAll}
-                onDeselectAll={deselectAll}
-              />
-            ))}
-          </div>
-
-          {/* C3 Taxonomy */}
-          <div className={styles.permScope}>
-            <h2 className={styles.permScopeTitle}>C3 Taxonomy</h2>
-            {c3Sections.map(section => (
-              <PermSection
-                key={`${section.scope}-${section.permission}`}
-                section={section}
-                checkedPerms={checkedPerms}
-                onToggle={togglePerm}
-                onSelectAll={selectAll}
-                onDeselectAll={deselectAll}
-              />
-            ))}
-          </div>
+          <p className={styles.permIntro}>{t('access.intro')}</p>
+          {(['service_catalogue', 'c3_taxonomy'] as const).map(scope => (
+            <div key={scope} className={styles.permScope}>
+              <h2 className={styles.permScopeTitle}>{t(`access.scope.${scope}`)}</h2>
+              {PERMISSION_SECTIONS.filter(section => section.scope === scope).map(section => (
+                <PermSection
+                  key={section.permission}
+                  section={section}
+                  checkedPerms={checkedPerms}
+                  onToggle={togglePerm}
+                  onSelectAll={selectAll}
+                  onDeselectAll={deselectAll}
+                />
+              ))}
+            </div>
+          ))}
 
           <button
             className={`${styles.btnSave} ${styles.savePermBtn}`}
@@ -314,14 +303,21 @@ export default function GroupDetailPage() {
           {memberError && <div className={styles.errorBanner}>{memberError}</div>}
 
           <div className={styles.addMemberRow}>
-            <input
+            <select
               className={styles.addMemberInput}
-              type="text"
-              placeholder="User sub (JWT sub claim, např. alice@company.com)"
+              aria-label={t('access.member')}
               value={newMemberSub}
               onChange={e => setNewMemberSub(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleAddMember()}
-            />
+            >
+              <option value="">{t('access.choose_user')}</option>
+              {(users ?? [])
+                .filter(user => user.is_active && !(group.members as GroupMember[] | undefined)?.some(m => m.user_sub.toLowerCase() === user.username.toLowerCase()))
+                .map(user => (
+                  <option key={user.username} value={user.username}>
+                    {user.display_name ? `${user.display_name} (${user.username})` : user.username} · {user.role}
+                  </option>
+                ))}
+            </select>
             <button
               className={styles.btnPrimary}
               onClick={handleAddMember}
@@ -337,7 +333,7 @@ export default function GroupDetailPage() {
             <table className={styles.membersTable}>
               <thead>
                 <tr>
-                  <th>User Sub</th>
+                  <th>{t('access.member')}</th>
                   <th>Assigned At</th>
                   <th>Assigned By</th>
                   <th></th>
@@ -374,24 +370,24 @@ interface PermSectionProps {
   section: {
     scope:      string
     permission: string
-    permLabel:  string
-    resources:  ReadonlyArray<{ key: string; label: string }>
+    resources:  readonly string[]
   }
   checkedPerms:  Set<string>
   onToggle:      (scope: string, permission: string, resource: string) => void
-  onSelectAll:   (scope: string, permission: string, resources: ReadonlyArray<{ key: string; label: string }>) => void
-  onDeselectAll: (scope: string, permission: string, resources: ReadonlyArray<{ key: string; label: string }>) => void
+  onSelectAll:   (scope: string, permission: string, resources: readonly string[]) => void
+  onDeselectAll: (scope: string, permission: string, resources: readonly string[]) => void
 }
 
 function PermSection({ section, checkedPerms, onToggle, onSelectAll, onDeselectAll }: PermSectionProps) {
-  const { scope, permission, permLabel, resources } = section
-  const checkedCount = resources.filter(r => checkedPerms.has(`${scope}|${permission}|${r.key}`)).length
+  const t = useT()
+  const { scope, permission, resources } = section
+  const checkedCount = resources.filter(r => checkedPerms.has(`${scope}|${permission}|${r}`)).length
 
   return (
     <div className={styles.permSection}>
       <div className={styles.permSectionHeader}>
         <span className={styles.permSectionTitle}>
-          {permLabel} ({checkedCount}/{resources.length})
+          {t(`access.permission.${permission}`)} ({checkedCount}/{resources.length})
         </span>
         <span className={styles.selectAllRow}>
           <button className={styles.selectAllBtn} onClick={() => onSelectAll(scope, permission, resources)}>
@@ -403,18 +399,19 @@ function PermSection({ section, checkedPerms, onToggle, onSelectAll, onDeselectA
           </button>
         </span>
       </div>
+      <p className={styles.permHint}>{t(permission === 'edit_ref' ? 'access.hint.edit_ref' : checkedCount ? 'access.hint.restricted' : 'access.hint.unrestricted')}</p>
       <div className={styles.permissionsGrid}>
         {resources.map(r => {
-          const key     = `${scope}|${permission}|${r.key}`
+          const key     = `${scope}|${permission}|${r}`
           const checked = checkedPerms.has(key)
           return (
-            <label key={r.key} className={styles.checkboxItem}>
+            <label key={r} className={styles.checkboxItem}>
               <input
                 type="checkbox"
                 checked={checked}
-                onChange={() => onToggle(scope, permission, r.key)}
+                onChange={() => onToggle(scope, permission, r)}
               />
-              {r.label}
+              {t(`access.resource.${r}`)}
             </label>
           )
         })}

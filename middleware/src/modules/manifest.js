@@ -49,6 +49,7 @@ const MODULE_DEFINITIONS = Object.freeze([
             '/api/v1/install',
             '/api/v1/admin',
             '/api/v1/ref',
+            '/api/v1/mcp',
             '/api/v1/search',
         ],
         uiRoutePrefixes: [

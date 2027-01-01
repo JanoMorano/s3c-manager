@@ -14,6 +14,7 @@ import Link from '@/app/components/AppLink';
 import PageHeader from '@/app/components/PageHeader';
 import { useI18n } from '@/app/i18n/useI18n';
 import useSWR from 'swr';
+import McpTokens from './McpTokens';
 import styles from './user-info.module.css';
 import { clearAuthSession, getAuthSnapshot, restoreAuthSession, setAuthSnapshotFromUser } from '@/features/auth/authStore';
 import { apiFetch, authHeaders } from '@/features/services/api/services.api';
@@ -525,6 +526,8 @@ export default function UserInfoPage() {
           </button>
         </div>
       </section>
+
+      {!mustChangePassword && <McpTokens />}
 
       {!mustChangePassword && (
         <section className={styles.section}>

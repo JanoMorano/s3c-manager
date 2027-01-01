@@ -12,6 +12,14 @@ export interface AuthSnapshot {
   auth_provider: string | null;
   preferred_lang: string | null;
   must_change_password: boolean;
+  /** Visible and editable resources from the user's groups; null = not restricted. */
+  access: GroupAccess | null;
+}
+
+export interface GroupAccess {
+  view: { service_catalogue: string[] | null; c3_taxonomy: string[] | null };
+  edit: { service_catalogue: string[] | null; c3_taxonomy: string[] | null };
+  refs: string[] | null;
 }
 
 type AuthUserShape = Partial<AuthSnapshot> & Record<string, unknown>;
@@ -54,6 +62,7 @@ function snapshotFromUser(user: AuthUserShape): AuthSnapshot {
     auth_provider: typeof user.auth_provider === 'string' ? user.auth_provider : null,
     preferred_lang: typeof user.preferred_lang === 'string' ? user.preferred_lang : null,
     must_change_password: user.must_change_password === true,
+    access: (user.access as GroupAccess | undefined) ?? null,
   };
 }
 

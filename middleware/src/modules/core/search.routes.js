@@ -14,6 +14,7 @@ const {
 } = require('../search/global-search-groups');
 const { listLevel3Capabilities } = require('../../utils/capability-slug');
 const { resolveRequestLocale } = require('../../utils/i18n');
+const { SERVICE_SCOPE, accessOf, canView } = require('../../services/access.service');
 
 const router = express.Router();
 
@@ -199,7 +200,9 @@ async function respondGlobalSearch(req, res, next) {
         }
 
         const tokenCount = tokens.length;
-        const servicePredicate = buildTokenPredicate([
+        const identityOnly = accessOf(req).view[SERVICE_SCOPE] !== null;
+        // Matches in hidden columns would reveal their content.
+        const servicePredicate = buildTokenPredicate(identityOnly ? ['sc.service_id', 'sc.title'] : [
             'sc.service_id',
             'sc.title',
             'sc.short_description',
@@ -550,7 +553,7 @@ async function respondGlobalSearch(req, res, next) {
             createSearchGroup('c3_data_objects', normalizeRows(c3DataObjectsResult.rows)),
             createSearchGroup('c3_technology_interactions', normalizeRows(c3TechnologyInteractionsResult.rows)),
             createSearchGroup('c3_capability_builder', normalizeRows(capabilityBuilder2Result.rows)),
-            createSearchGroup('management', normalizeRows(managementResult.rows)),
+            createSearchGroup('management', canView(accessOf(req), 'governance') ? normalizeRows(managementResult.rows) : []),
             buildHelpSearchGroup(query, { locale: resolveRequestLocale(req), limit }),
         ];
 
