@@ -87,7 +87,7 @@ async function getInstallRow(pool) {
  *   ready   -> READY (normal operation)
  *
  * IMPORTANT: This function is PURE READ — it performs no DB writes.
- * Transition to UPGRADE_REQUIRED happens explicitly through checkAndApplyUpgradeIfNeeded().
+ * Upgrades are handled explicitly through checkAndApplyUpgradeIfNeeded().
  */
 async function detectInstallMode(pool) {
     const row = await getInstallRow(pool);
@@ -112,20 +112,72 @@ async function detectInstallMode(pool) {
     return { mode: 'fresh', status: row.install_status, row };
 }
 
+/** True when the init script has applied every schema file of this image. */
+async function isImageSchemaApplied(pool) {
+    const result = await pool.query(
+        'SELECT 1 FROM platform.schema_migrations WHERE schema_version = $1 LIMIT 1',
+        [INSTALL_SCHEMA_VERSION]
+    );
+    return result.rowCount > 0;
+}
+
 /**
- * Checks whether the image schema version matches the DB. If not, transitions to UPGRADE_REQUIRED.
+ * Finishes an upgrade whose schema is already in the DB: switches on mandatory modules
+ * that are new in this image and records the release. Optional modules keep their state.
+ */
+async function completeUpgrade(pool, row, fromVersion) {
+    await ensureManifestModulesRegistered(pool);
+    const enabled = new Set((await getModules(pool)).filter((m) => m.enabled).map((m) => m.module_code));
+    for (const definition of getInstallableModuleDefinitions()) {
+        if (definition.mandatory && !enabled.has(definition.code)) {
+            await markManifestModuleInstalled(pool, definition, 'upgrade');
+        }
+    }
+
+    // One statement, so there is always exactly one current release.
+    await pool.query(`
+        WITH previous AS (
+            UPDATE platform.release_metadata SET is_current = FALSE WHERE is_current = TRUE
+        )
+        INSERT INTO platform.release_metadata
+            (release_version, schema_version, release_notes, applied_by, is_current)
+        VALUES ($1, $2, $3, 'upgrade', TRUE)
+    `, [INSTALL_APP_VERSION, INSTALL_SCHEMA_VERSION, `Automatic upgrade from schema ${fromVersion}`]);
+
+    if (row.install_status !== 'READY') await transitionTo(pool, 'READY', 'upgrade');
+    await logInstallEvent(pool, 'UPGRADE_COMPLETED', {
+        from_schema_version: fromVersion,
+        schema_version: INSTALL_SCHEMA_VERSION,
+        app_version: INSTALL_APP_VERSION,
+    }, 'upgrade');
+    logger.info(`install.service: upgrade completed — schema ${fromVersion} -> ${INSTALL_SCHEMA_VERSION}`);
+}
+
+/**
+ * Checks whether the image schema version matches the DB. If the init script has already
+ * applied the schema, the upgrade is completed; otherwise the state is UPGRADE_REQUIRED.
  * Call EXPLICITLY — not inside detectInstallMode, because that would create a side effect in a read operation.
  * Suitable call site: middleware startup after initDb().
  */
 async function checkAndApplyUpgradeIfNeeded(pool) {
     try {
         const row = await getInstallRow(pool);
-        if (!row || row.install_status !== 'READY') return; // nothing to do
+        if (!row || !['READY', 'UPGRADE_REQUIRED'].includes(row.install_status)) return; // nothing to do
 
         const currentRelease = await getCurrentRelease(pool);
-        if (currentRelease && currentRelease.schema_version !== INSTALL_SCHEMA_VERSION) {
-            logger.warn(`install.service: schema version mismatch — DB: ${currentRelease.schema_version}, image: ${INSTALL_SCHEMA_VERSION}`);
-            logger.warn(`install.service: switching to UPGRADE_REQUIRED`);
+        if (!currentRelease || currentRelease.schema_version === INSTALL_SCHEMA_VERSION) return;
+
+        logger.warn(`install.service: schema version mismatch — DB: ${currentRelease.schema_version}, image: ${INSTALL_SCHEMA_VERSION}`);
+        try {
+            if (await isImageSchemaApplied(pool)) {
+                await completeUpgrade(pool, row, currentRelease.schema_version);
+                return;
+            }
+        } catch (err) {
+            logger.error(`install.service: upgrade could not be completed — ${err.message}`);
+        }
+        if (row.install_status === 'READY') {
+            logger.warn('install.service: switching to UPGRADE_REQUIRED');
             await transitionTo(pool, 'UPGRADE_REQUIRED', 'system');
         }
     } catch (err) {

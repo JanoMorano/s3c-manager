@@ -23,6 +23,8 @@ The first start after upgrading to this runner applies every file once (the prev
 
 New schema changes go into a new file with the next two-digit prefix; do not edit an applied data migration unless re-running it is intended.
 
+When all files are applied, the application completes the upgrade on start: it switches on mandatory modules that are new in the release, leaves optional modules (C3) as they were, and records the release. The state stays `UPGRADE_REQUIRED` only when the schema was not applied, for example with `APP_RUN_DB_INIT=false`; apply the schema and restart the application.
+
 ## Reduction Migrations
 
 Apply migrations in order through the normal init/upgrade flow.

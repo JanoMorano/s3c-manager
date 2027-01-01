@@ -339,6 +339,7 @@ async function start() {
     try {
         const { getPlatformPool } = require('./db/pool');
         await installSvc.checkAndApplyUpgradeIfNeeded(getPlatformPool());
+        invalidateModuleStatus();
     } catch { /* must not block startup */ }
     await logInstallStateOnStart();
     await startRetentionScheduler();
