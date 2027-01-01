@@ -66,6 +66,8 @@ const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(24).toString('hex
 const loginLimiter = rateLimit({
     windowMs: config.rateLimit.auth.windowMs,
     max: config.rateLimit.auth.max,
+    // Users can share one address (Docker network, NAT), so normal sign-ins do not count.
+    skipSuccessfulRequests: true,
     message: (req) => ({ error: tReq(req, 'auth.rate_limit.login') }),
     standardHeaders: true,
     legacyHeaders: false,

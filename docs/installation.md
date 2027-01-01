@@ -254,7 +254,7 @@ Recommended cadence:
 | `APP_VERSION` | `1.5.1` | Application release version used by install/upgrade detection and visible release metadata |
 | `MCP_ENABLED` | `false` | Endpoint for AI assistants, `/api/v1/mcp` ([docs](mcp.md)) |
 | `MCP_SSO_MAX_IDLE_DAYS` | `30` | MCP tokens of AD/OIDC users need a sign-in within this many days (`0` = no check) |
-| `TRUSTED_PROXY_HOPS` | not set | Reverse proxies in front of the application: `0` none, `1` one. Not set: one is assumed when `X-Forwarded-For` is present |
+| `TRUSTED_PROXY_HOPS` | not set | Reverse proxies in front of the application: `0` none, `1` one. Not set: one is assumed when `X-Forwarded-For` is present. Docker Desktop shows its own gateway address instead of the client |
 | `PORT` | `4000` | Express middleware port |
 | `NEXT_PORT` | `3000` | Next.js port |
 | `CORS_ORIGINS` | `http://localhost:8080` | Allowed CORS origins |

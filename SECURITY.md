@@ -26,7 +26,7 @@ Expect a response within 5 business days.
 
 ### Authentication
 
-- local login: bcrypt with 12 rounds; 20 attempts per address and 10 failures per
+- local login: bcrypt with 12 rounds; 20 failures per address and 10 failures per
   account in 15 minutes
 - OpenID Connect: authorization code with PKCE, `state` and `nonce`; see
   [docs/sso.md](docs/sso.md)
