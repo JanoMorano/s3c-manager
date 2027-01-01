@@ -3,7 +3,7 @@
 #
 # Pre-requisite:
 #   Load Docker images first:
-#     docker load -i sc-images-amd64.tar
+#     docker load -i s3c-manager.v<version>.tar
 #
 # Usage in Portainer:
 #   Stacks → Add stack → Upload → portainer-stack.yml
@@ -12,6 +12,7 @@
 # Required env variables (must be set in Portainer stack env):
 #   Either POSTGRES_PASSWORD or POSTGRES_PASSWORD_FILE
 #   Either JWT_SECRET or JWT_SECRET_FILE
+#   INSTALL_SETUP_TOKEN (new installations; the install wizard asks for it)
 #
 # Optional:
 #   SC_APP_TAG          — Docker image tag to deploy  (default: 1.5.0-amd64)
@@ -55,6 +56,7 @@ services:
       INIT_WITH_C3_CAPABILITY_MAP_SEED: "false"
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_SECRET_FILE: ${JWT_SECRET_FILE:-}
+      INSTALL_SETUP_TOKEN: ${INSTALL_SETUP_TOKEN:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
       AUTH_SSO_ENABLED: ${AUTH_SSO_ENABLED:-false}
       AUTH_LOCAL_LOGIN: ${AUTH_LOCAL_LOGIN:-all}

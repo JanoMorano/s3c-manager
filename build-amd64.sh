@@ -296,7 +296,7 @@ tar -xzf ${BUNDLE_TAR}
 docker load -i ${OUTPUT_TAR}
 \`\`\`
 
-Edit \`.env.qnap\` — set **POSTGRES_PASSWORD** and **JWT_SECRET** — then deploy via Portainer:
+Edit \`.env.qnap\` — set **POSTGRES_PASSWORD**, **JWT_SECRET** and **INSTALL_SETUP_TOKEN** — then deploy via Portainer:
 
 > **Stacks → Add stack → Upload → \`portainer-stack.yml\`**
 
