@@ -1,6 +1,6 @@
 # S3C Manager - Service & Capability Governance Cockpit
 
-![CI](https://img.shields.io/badge/CI-GitHub%20Actions-blue)
+[![CI](https://github.com/JanoMorano/s3c-manager/actions/workflows/modular-ci.yml/badge.svg?branch=main)](https://github.com/JanoMorano/s3c-manager/actions/workflows/modular-ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 
@@ -8,16 +8,19 @@ Lightweight, self-hosted service and capability governance cockpit for organizat
 
 > **Stack:** Next.js 16.5 · React 19.3 · Express 5.3 · PostgreSQL 16 · Docker Compose
 
-## What's New in V1.3 - Canonical Data Model, Graphs & Localization
+## What's New in V1.5 - New Layout, Enforced Permissions, SSO & AI Assistants
 
-- **Schema runner and baseline:** schema files are applied once with a checksum ledger; fresh installs restore a generated, deterministic baseline and apply only newer files (schema version 3.11.0).
-- **Simpler data model:** one canonical field per concept (lifecycle stage, review date, portfolio, service-level SLA); import provenance in `service_catalog_source`; the seven C3 link tables merged into `c3_entity_link`. The API keeps its field names (see the upgrade notes).
-- **Graphs:** colour-blind-safe relation encoding, dependency layout with path highlighting, legend, dark-mode minimap, server-side filters and saved node positions per view.
-- **Service editor:** tabs, lifecycle stage select, offerings inheriting request settings from the service.
-- **Localization:** service detail, editor and service graph are fully Czech/English.
-- **Quality:** frontend unit tests in CI, large route and editor files split into modules, fresh-install and CSS fixes.
+- **New layout:** a work queue on the overview (publish blockers, overdue reviews, unverified relations), rebuilt service list and service detail, and a usable phone layout.
+- **Group permissions are enforced:** what a group is allowed to do now applies to every member who is not an administrator. Check your groups before upgrading. See [Group Permissions](docs/group-permissions.md).
+- **Publish exceptions:** only an administrator can grant an exception from the publish check.
+- **Single sign-on:** OpenID Connect sign-in (for example AD FS or Entra ID) with group-to-role mapping, next to local accounts and trusted-header SSO. See [Single Sign-On](docs/sso.md).
+- **AI assistants (MCP):** an optional MCP server with personal read-only or read-write tokens. See [AI Assistants](docs/mcp.md).
+- **Security and packages:** all dependencies updated, sessions can be invalidated, audit trail visible under Administration → Logs.
+- **In-app help:** rewritten in Czech and English with current screenshots.
 
-See [V1.5 Release Notes](docs/releases/v1.5.md) and [CHANGELOG](CHANGELOG.md).
+Version 1.4.0 was not released separately; its changes are part of 1.5.0. See [V1.5 Release Notes](docs/releases/v1.5.md), [V1.4 Release Notes](docs/releases/v1.4.md) and [CHANGELOG](CHANGELOG.md).
+
+**Upgrading:** back up the database first and follow the [Upgrade Guide](docs/upgrade.md).
 
 See [Governance Cockpit](docs/governance-cockpit.md) for the end-to-end operating model.
 
@@ -60,7 +63,7 @@ S3C Manager provides:
 ## Quick Start in 5 Minutes
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/JanoMorano/s3c-manager.git
 cd s3c-manager
 cp .env.example .env
 # set JWT_SECRET and POSTGRES_PASSWORD / DB_PASSWORD
@@ -77,6 +80,19 @@ Then open:
 
 Install actions before READY require the `x-install-setup-token` header. `/api/v1/install/status` stays public so the
 wizard can detect the current install mode.
+
+### Offline / QNAP / Portainer package
+
+`./build-amd64.sh` builds `s3c-manager.v<version>.tar.gz` with the application and PostgreSQL images, `portainer-stack.yml` and `.env.qnap`:
+
+```bash
+tar -xzf s3c-manager.v1.5.0.tar.gz
+docker load -i s3c-manager.v1.5.0.tar
+# set POSTGRES_PASSWORD, JWT_SECRET and INSTALL_SETUP_TOKEN in .env.qnap,
+# then deploy portainer-stack.yml with those variables
+```
+
+Packages of published versions are on the [Releases](https://github.com/JanoMorano/s3c-manager/releases) page.
 
 ## Language Model
 
@@ -153,7 +169,9 @@ Database schema:
 - Capability Governance: capability coverage, gaps, overlaps, and consolidation evidence
 - Imports: CSV/JSON dry-run + commit + audit trail
 - C3 Taxonomy: Spiral 6 and Spiral 7 capability maps, C3 entities, and C3 dashboard
-- Administration: users, groups, web settings, installation/modules, and reference data
+- Work queue: publish blockers, overdue reviews, and unverified relations in one list
+- AI assistants: optional MCP server (`MCP_ENABLED=true`)
+- Administration: users, groups and their permissions, audit trail, web settings, installation/modules, and reference data
 
 ## Modules
 
@@ -177,21 +195,19 @@ Minimum required variables:
 | `DB_PASSWORD` | the same password for the application layer |
 | `INSTALL_SETUP_TOKEN` | required by the install wizard until the system is READY |
 
+Optional: `AUTH_OIDC_ENABLED` and the other `AUTH_OIDC_*` variables ([SSO](docs/sso.md)), `MCP_ENABLED` ([MCP](docs/mcp.md)).
+
 See the full list in [docs/installation.md](docs/installation.md).
 
-## v1.2 Preview Screenshots
+## Screenshots
 
-The `screenshots/v1.1-en` folder contains English screenshots from the current v1.1 release line. They show the real UI after the capability cockpit redesign, including the installer, service onboarding, operations cockpit, service graph, and dependency flow view.
-
-| Screenshot | What it shows |
+| | |
 |---|---|
-| [00-install.png](screenshots/v1.1-en/00-install.png) | First-run installer with setup steps, local deployment configuration, module readiness, and execution feedback before the application is marked ready. |
-| [01-new-service.png](screenshots/v1.1-en/01-new-service.png) | New Service onboarding flow for creating a business service, including service identity, ownership, requestability, consumer value, C3 mapping, and review-oriented fields. |
-| [02-operations.png](screenshots/v1.1-en/02-operations.png) | Operations cockpit for service governance: KPI cards, readiness signals, decision queues, evidence lists, lifecycle cleanup, and owner-oriented actions. |
-| [03-service-graph.png](screenshots/v1.1-en/03-service-graph.png) | Service graph view showing service relationships, dependency context, graph controls, and visual navigation across linked services. |
-| [04-service-dep.png](screenshots/v1.1-en/04-service-dep.png) | Dependency Flow view showing how consumer needs, business services, enabling services, C3 capabilities, and FMN requirements connect end-to-end. |
+| **Overview** - Work queue and key figures<br>![Overview](frontend/public/img/help/en/overview.webp) | **Service list** - Filters, states and completeness<br>![Service list](frontend/public/img/help/en/service-list.webp) |
+| **Service detail** - Ownership, readiness and relations<br>![Service detail](frontend/public/img/help/en/service-detail.webp) | **Readiness** - What blocks publishing<br>![Readiness](frontend/public/img/help/en/readiness.webp) |
+| **Service graph** - Dependencies and path highlighting<br>![Service graph](frontend/public/img/help/en/graph.webp) | **Group permissions** - What members of a group may do<br>![Group permissions](frontend/public/img/help/en/group-permissions.webp) |
 
-These screenshots are static preview assets. To interact with the product, run the application locally with Docker Compose and open `http://localhost:8080`.
+The in-app help (`/help`) has the full set in Czech and English.
 
 ## Documentation
 
@@ -241,14 +257,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for coding and review rules.
 
 See [SECURITY.md](SECURITY.md).
 
-- cookie-backed JWT session or trusted-header SSO behind a trusted proxy boundary
-- RBAC: `viewer`, `editor`, `admin`
+- cookie-backed JWT session, OpenID Connect sign-in, or trusted-header SSO behind a trusted proxy boundary
+- RBAC: `viewer`, `editor`, `admin`, plus group permissions enforced by the API
+- personal access tokens for MCP, stored only as hashes
 - audit log for mutations and authentication failures
 - production secrets should be supplied through env vars or mounted secret files
 - production TLS termination is expected on a reverse proxy in front of the app
 - GitHub Security Advisories for disclosure
 - local development and tests must use the normal login flow, explicit JWTs, or mocked auth; there is no `DEBUG_BYPASS_AUTH` path
-
-## Note About Badges and Release URLs
-
-After the first push to GitHub, replace the placeholder CI badge with the real workflow badge URL of your repository.
