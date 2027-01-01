@@ -10,6 +10,28 @@ V S3C Manageru je tato část důležitá proto, že vedení organizace nechce j
 
 > **FMN/C3 souvislost:** FMN spiral slouží jako baseline interoperability a schopností. Capability coverage říká, zda je daná schopnost pokrytá službou, validovaným C3 mapováním a provozní připraveností. Pokud capability nemá službu, ownera, mapping nebo TIN, není to jen prázdné pole; je to governance riziko.
 
+## Mapa vazeb
+
+Stránka **Schopnosti a C3 → Mapa vazeb** ukazuje, které služby zajišťují které schopnosti. Měnit vazby smí editor a administrátor.
+
+![Mapa vazeb: služby v krabicích schopností](../../../frontend/public/img/help/cs/service-map.webp)
+
+- **Hlavní služba** schopnost zajišťuje. Každá služba má nejvýš jednu hlavní schopnost.
+- **Podpůrná služba** k ní přispívá.
+- **Nepokrytá** schopnost nemá hlavní službu. **Bez aktivní služby** znamená, že ji zajišťuje jen koncept, návrh nebo vyřazovaná služba.
+
+### Jak změnit vazbu
+
+1. V pohledu **Mapa** přetáhněte službu za úchyt ⠿ do jiné schopnosti. Nebo na službu ťukněte a pak ťukněte na cíl.
+2. V pohledu **Plátno** natáhněte čáru z modrého bodu ke schopnosti. Ťuknutím na čáru změníte hlavní vazbu na podpůrnou a podpůrnou zrušíte.
+3. Změny se sbírají v návrhu. **Zpět** vrátí poslední krok, **Zahodit** všechny, **Uložit** je zapíše najednou.
+
+Aktivní služba musí mít hlavní schopnost s úplným popisem (aplikace, datový objekt a interakce). Jinou změnu mapa odmítne.
+
+### Simulace výpadku
+
+Na Plátně zvolte **Simulovat výpadek** a ťukněte na službu. Červeně uvidíte služby, které na ní povinně závisejí, a schopnosti, které vypadnou. Simulace nic nemění.
+
 ## Mentální model objektů
 
 | Objekt | Co znamená | Co to není | Kde se používá |

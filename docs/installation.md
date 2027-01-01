@@ -17,7 +17,7 @@ Current application package baseline:
 
 | Area | Version baseline |
 |---|---|
-| Application release | 1.5.1 |
+| Application release | 1.6.0 |
 | Frontend runtime | Next.js 16.2, React 19.2, TypeScript 6.0 |
 | Frontend styling | Tailwind CSS 4.2, `@tailwindcss/postcss` 4.2, CSS Modules |
 | Middleware runtime | Express 5.2, PostgreSQL `pg` 8.20 |
@@ -71,15 +71,14 @@ docker compose logs -f app
 
 Open `http://localhost:8080`. The application redirects to `/install` on first run.
 
-The wizard handles:
+The wizard has four steps:
 
-1. base application configuration
-2. secret validation
-3. first admin account creation, including an optional first-login password change requirement
-4. database connectivity checks
-5. module selection (`Core` mandatory, `C3` optional)
-6. optional initial data import
-7. transition to the `READY` state
+1. **Start:** language, setup token and checks of the environment. A failed database check blocks the installation; warnings (sample database password, HTTP, `TRUSTED_PROXY_HOPS` not set) do not.
+2. **Administrator:** the first account.
+3. **Content:** the C3 module and demo data. Both can be turned on later in Administration → Installation.
+4. **Done:** sign in.
+
+If the page is reloaded or the container restarts, enter the token again and choose **Continue the unfinished installation**.
 
 Clean installs do not ship a shared default admin account. The first usable admin
 is created in this wizard; there is no implicit bootstrap admin path.
@@ -102,8 +101,8 @@ The UI and API share the same canonical locale model:
 Legacy Czech values such as `cz`, `cze`, and `cs-CZ` are normalized to `cs`. Retired SK/DE values now fall back to `cs`; existing user preferences are normalized by `31_locale_cs_en_only.sql`.
 
 During first install there is no authenticated user yet, so the wizard locale
-comes from the `sc_locale` cookie, browser header, or the CZE/ENG selector on
-the first installer window. If demo data seeding is enabled during install, the
+comes from the `sc_locale` cookie, browser header, or the language selector on
+the first installer step. If demo data seeding is enabled during install, the
 demo dataset is created in that resolved locale.
 
 ### C3 Taxonomy Module
@@ -251,7 +250,7 @@ Recommended cadence:
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_VERSION` | `1.5.1` | Application release version used by install/upgrade detection and visible release metadata |
+| `APP_VERSION` | `1.6.0` | Application release version used by install/upgrade detection and visible release metadata |
 | `MCP_ENABLED` | `false` | Endpoint for AI assistants, `/api/v1/mcp` ([docs](mcp.md)) |
 | `MCP_SSO_MAX_IDLE_DAYS` | `30` | MCP tokens of AD/OIDC users need a sign-in within this many days (`0` = no check) |
 | `TRUSTED_PROXY_HOPS` | not set | Reverse proxies in front of the application: `0` none, `1` one. Not set: one is assumed when `X-Forwarded-For` is present. Docker Desktop shows its own gateway address instead of the client |
@@ -407,9 +406,7 @@ The token is only enforced while the system is in pre-`READY` state. Once the
 install wizard completes and the system transitions to `READY`, the token is no
 longer checked and can be removed from `.env`.
 
-If you intentionally omit `INSTALL_SETUP_TOKEN`, the install wizard is publicly
-writable until `READY` — acceptable for local or isolated deployments, but not
-recommended for anything network-accessible.
+Without `INSTALL_SETUP_TOKEN`, or with a sample value, the wizard cannot write anything.
 
 ---
 

@@ -8,6 +8,15 @@ Lightweight, self-hosted service and capability governance cockpit for organizat
 
 > **Stack:** Next.js 16.5 · React 19.3 · Express 5.3 · PostgreSQL 16 · Docker Compose
 
+## What's New in V1.6 - Link Map & Simpler Installation
+
+- **Link map** (Capabilities → Link map): which services provide which capabilities. Drag services between capabilities on the map, or draw links on the canvas, and save the prepared changes together.
+- **Outage simulation:** switch a service off and see which services and capabilities it takes down.
+- **Editors change links:** mapping services to capabilities no longer needs an administrator.
+- **New installer:** four steps with real checks of the environment. An interrupted installation can be continued.
+
+See [V1.6 Release Notes](docs/releases/v1.6.md).
+
 ## What's New in V1.5 - New Layout, Enforced Permissions, SSO & AI Assistants
 
 - **New layout:** a work queue on the overview (publish blockers, overdue reviews, unverified relations), rebuilt service list and service detail, and a usable phone layout.
@@ -86,8 +95,8 @@ wizard can detect the current install mode.
 `./build-amd64.sh` builds `s3c-manager.v<version>.tar.gz` with the application and PostgreSQL images, `portainer-stack.yml` and `.env.qnap`:
 
 ```bash
-tar -xzf s3c-manager.v1.5.1.tar.gz
-docker load -i s3c-manager.v1.5.1.tar
+tar -xzf s3c-manager.v1.6.0.tar.gz
+docker load -i s3c-manager.v1.6.0.tar
 # set POSTGRES_PASSWORD, JWT_SECRET and INSTALL_SETUP_TOKEN in .env.qnap,
 # then deploy portainer-stack.yml with those variables
 ```
@@ -225,6 +234,7 @@ The in-app help (`/help`) has the full set in Czech and English.
 - [Single Sign-On](docs/sso.md)
 - [Group Permissions](docs/group-permissions.md)
 - [AI Assistants (MCP)](docs/mcp.md)
+- [V1.6 Release Notes](docs/releases/v1.6.md)
 - [V1.5.1 Release Notes](docs/releases/v1.5.1.md)
 - [V1.5 Release Notes](docs/releases/v1.5.md)
 - [V1.4 Release Notes](docs/releases/v1.4.md)

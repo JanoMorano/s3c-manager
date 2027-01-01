@@ -67,6 +67,8 @@ jest.mock('../services/install.service', () => ({
     hasActiveAdminAccount: jest.fn(),
     executeInstall: jest.fn(),
     checkConnectivity: jest.fn(),
+    checkEnvironment: jest.fn().mockResolvedValue([]),
+    enableC3Module: jest.fn(),
     getInstallSummary: jest.fn(),
     getModules: jest.fn(),
     serializeModule: jest.fn((row) => row),
@@ -147,11 +149,6 @@ describe('install route security', () => {
             email: 'attacker@example.local',
             password: 'Secret123!',
         }],
-        ['POST /config', 'post', '/api/v1/install/config', {
-            app_name: 'S3C',
-            base_url: 'http://localhost:8080',
-        }],
-        ['POST /modules', 'post', '/api/v1/install/modules', { activate_c3: true }],
         ['POST /reset', 'post', '/api/v1/install/reset', { confirm: true }],
         ['POST /check-db', 'post', '/api/v1/install/check-db', {}],
     ])('%s requires a valid install setup token before READY', async (_label, method, path, body) => {
@@ -231,21 +228,40 @@ describe('install route security', () => {
         expectNoPrivilegedInstallSideEffects();
     });
 
-    test('POST /execute returns a localized start-required error from accept-language', async () => {
+    test('POST /execute takes the lock itself after a restart during the wizard', async () => {
+        const installSvc = require('../services/install.service');
         const app = buildApp();
+        const execute = () => request(app).post('/api/v1/install/execute').set(validHeaders).send({ activate_c3: false });
 
-        const response = await request(app)
-            .post('/api/v1/install/execute')
-            .set(validHeaders)
-            .set('accept-language', 'en-US,en;q=0.9')
-            .send({
-                activate_c3: false,
-                seed_demo: false,
-                performed_by: 'installer',
-            });
+        installSvc.acquireLock.mockResolvedValueOnce({ ok: false, reasonKey: 'install.errors.locked', reasonParams: { lockedBy: 'other' } });
+        const refused = await execute();
+        expect(refused.status).toBe(409);
+        expect(refused.body.locked).toBe(true);
+        expect(installSvc.executeInstall).not.toHaveBeenCalled();
 
-        expect(response.status).toBe(409);
-        expect(response.body.error).toBe('Installation has not been started. Call /install/start first.');
+        expect((await execute()).status).toBe(200);
+    });
+
+    test('POST /start continues an interrupted installation only when asked to', async () => {
+        const installSvc = require('../services/install.service');
+        const app = buildApp();
+        await request(app).post('/api/v1/install/start').set(validHeaders).send({});
+        expect(installSvc.acquireLock).toHaveBeenLastCalledWith(expect.anything(), 'installer', { takeOver: false });
+        await request(app).post('/api/v1/install/start').set(validHeaders).send({ take_over: true });
+        expect(installSvc.acquireLock).toHaveBeenLastCalledWith(expect.anything(), 'installer', { takeOver: true });
+    });
+
+    test('POST /check-db blocks on an outdated schema and only warns about the rest', async () => {
+        const installSvc = require('../services/install.service');
+        const app = buildApp();
+        const check = async (environment) => {
+            installSvc.checkEnvironment.mockResolvedValueOnce(environment);
+            return request(app).post('/api/v1/install/check-db').set(validHeaders).send({});
+        };
+        const warned = await check([{ id: 'https', ok: false, severity: 'warning' }]);
+        expect([warned.status, warned.body.ok]).toEqual([200, true]);
+        const blocked = await check([{ id: 'schema', ok: false, severity: 'error' }]);
+        expect([blocked.status, blocked.body.ok]).toEqual([503, false]);
     });
 
     test('POST /execute propagates request locale during the fresh install flow', async () => {
@@ -368,11 +384,7 @@ describe('install route security', () => {
             email: 'admin@example.com',
             password: 'Admin123!',
         }, 'bootstrapAdmin'],
-        ['POST /config', '/api/v1/install/config', {
-            app_name: 'S3C',
-            base_url: 'http://localhost:8080',
-        }, 'queryMock'],
-        ['POST /modules', '/api/v1/install/modules', { activate_c3: true }, 'queryMock'],
+        ['POST /enable-c3', '/api/v1/install/enable-c3', {}, 'enableC3Module'],
         ['POST /execute', '/api/v1/install/execute', { activate_c3: false, seed_demo: false, performed_by: 'installer' }, 'executeInstall'],
         ['POST /reset', '/api/v1/install/reset', { confirm: true }, 'queryMock'],
     ])('%s rejects setup-token-only access when READY', async (_label, path, body, sideEffect) => {
@@ -422,22 +434,5 @@ describe('install route security', () => {
 
         expect(response.status).toBe(401);
         expect(response.body.error).toBe('The setup token is missing or invalid. Set INSTALL_SETUP_TOKEN and enter the same value in the installer.');
-    });
-
-    test('POST /modules accepts a valid install setup token before READY', async () => {
-        const { MODULE_CODES } = require('../modules/manifest');
-        const app = buildApp();
-
-        const response = await request(app)
-            .post('/api/v1/install/modules')
-            .set(validHeaders)
-            .send({ activate_c3: true });
-
-        expect(response.status).toBe(200);
-        expect(response.body.ok).toBe(true);
-        expect(response.body.modules).toEqual(expect.arrayContaining([
-            expect.objectContaining({ code: MODULE_CODES.SERVICE_CATALOGUE }),
-            expect.objectContaining({ code: MODULE_CODES.C3 }),
-        ]));
     });
 });

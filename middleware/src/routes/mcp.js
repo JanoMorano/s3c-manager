@@ -142,7 +142,7 @@ function createApiClient(req) {
 }
 
 function createServer(req) {
-    const server = new McpServer({ name: 's3c-manager', title: 'S3C Manager', version: process.env.APP_VERSION || '1.5.1' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 's3c-manager', title: 'S3C Manager', version: process.env.APP_VERSION || '1.6.0' }, { instructions: INSTRUCTIONS });
     const api = createApiClient(req);
     const write = req.mcpAccount.can_write && canWrite(req.mcpAccount);
     for (const tool of TOOLS) {

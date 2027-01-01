@@ -1,5 +1,7 @@
 'use strict';
 
+jest.mock('../config', () => ({ app: {}, db: {} }));
+
 jest.mock('bcrypt', () => ({
     hash: jest.fn().mockResolvedValue('hashed-password'),
 }));
@@ -134,7 +136,7 @@ describe('install.service audit logging', () => {
 
         expect(result).toEqual({
             ok: false,
-            error: 'Zvolené uživatelské jméno už používá jiný účet.',
+            errorKey: 'install.errors.username_taken',
         });
         expect(query).toHaveBeenCalledTimes(2);
     });

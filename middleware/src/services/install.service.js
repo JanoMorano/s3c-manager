@@ -21,9 +21,12 @@ const {
     MODULE_CODES,
     getInstallableModuleDefinitions,
 } = require('../modules/manifest');
+const { checkPassword } = require('../utils/password-policy');
+const { isPlaceholderSecret } = require('../utils/security-config');
+const config = require('../config');
 const { serializeRegisteredModule } = require('../modules/module-serialization');
 
-const INSTALL_APP_VERSION  = process.env.APP_VERSION  || '1.5.1';
+const INSTALL_APP_VERSION  = process.env.APP_VERSION  || '1.6.0';
 const INSTALL_SCHEMA_VERSION = process.env.SCHEMA_VERSION || require('../config/schema-version').SCHEMA_VERSION;
 const BCRYPT_ROUNDS = 12;
 
@@ -226,9 +229,10 @@ async function transitionTo(pool, newStatus, performedBy = 'system', extraFields
 
 /**
  * Attempts to acquire the installation lock.
- * Returns { ok: true, token } or { ok: false, reason }.
+ * `takeOver` continues an installation that was interrupted, e.g. by a page reload.
+ * Returns { ok: true, token } or { ok: false, reasonKey }.
  */
-async function acquireLock(pool, lockedBy = 'installer') {
+async function acquireLock(pool, lockedBy = 'installer', { takeOver = false } = {}) {
     const token = generateLockToken();
 
     const result = await pool.query(`
@@ -239,21 +243,12 @@ async function acquireLock(pool, lockedBy = 'installer') {
             locked_by = $2,
             updated_at = CURRENT_TIMESTAMP
         WHERE id = 1
-          AND (install_lock = FALSE OR lock_acquired_at < CURRENT_TIMESTAMP - INTERVAL '30 minutes')
+          AND ($3::boolean OR install_lock = FALSE OR lock_acquired_at < CURRENT_TIMESTAMP - INTERVAL '30 minutes')
         RETURNING id
-    `, [token, lockedBy]);
+    `, [token, lockedBy, takeOver]);
 
     if (result.rowCount === 0) {
-        const row = await getInstallRow(pool);
-        return {
-            ok: false,
-            reasonKey: 'install.errors.locked',
-            reasonParams: {
-                lockedBy: row?.locked_by ?? 'unknown',
-                lockAcquiredAt: row?.lock_acquired_at ?? '',
-            },
-            reason: `Instalace je již zamčena uživatelem "${row?.locked_by}" od ${row?.lock_acquired_at}`,
-        };
+        return { ok: false, reasonKey: 'install.errors.locked' };
     }
 
     return { ok: true, token };
@@ -319,6 +314,28 @@ async function checkConnectivity(pool) {
     return results;
 }
 
+/**
+ * Deployment settings worth knowing before the installation. `error` blocks it,
+ * `warning` does not. Values are never returned.
+ */
+async function checkEnvironment(pool, { https = false } = {}) {
+    const checks = [];
+    const add = (id, ok, severity) => checks.push({ id, ok: Boolean(ok), severity });
+    let schemaApplied = false;
+    try { schemaApplied = await isImageSchemaApplied(pool); } catch { /* reported as a failed check */ }
+    add('schema', schemaApplied, 'error');
+    add('db_password', !isPlaceholderSecret(config.db?.password) && !['postgres', 'password', 'secret'].includes(String(config.db?.password).toLowerCase()), 'warning');
+    add('https', https, 'warning');
+    add('proxy', config.app?.trustedProxyHops !== null && config.app?.trustedProxyHops !== undefined, 'warning');
+    return checks;
+}
+
+/** Turns the optional C3 module on in an installed application. */
+async function enableC3Module(pool, performedBy) {
+    const definition = getInstallableModuleDefinitions().find((item) => item.code === MODULE_CODES.C3);
+    return markManifestModuleInstalled(pool, definition, performedBy);
+}
+
 // ---------------------------------------------------------------------------
 // Admin bootstrap
 // ---------------------------------------------------------------------------
@@ -326,20 +343,11 @@ async function checkConnectivity(pool) {
 /**
  * Creates or updates the first administrative user while the install wizard is not READY.
  * The password is hashed with bcrypt and never stored in plaintext.
- * Returns { ok, userId, mode } or { ok: false, error }.
+ * Returns { ok, userId, mode } or { ok: false, errorKey }.
  */
 async function bootstrapAdmin(pool, { username, displayName, email, password, mustChangePassword = false }, performedBy = 'installer') {
-    // Password policy — minimum length and character-class combination
-    if (!password || password.length < 10) {
-        return { ok: false, error: 'Heslo musí mít alespoň 10 znaků.' };
-    }
-    const hasUpper   = /[A-Z]/.test(password);
-    const hasLower   = /[a-z]/.test(password);
-    const hasDigit   = /[0-9]/.test(password);
-    const hasSpecial = /[^A-Za-z0-9]/.test(password);
-    if (!hasUpper || !hasLower || !hasDigit || !hasSpecial) {
-        return { ok: false, error: 'Heslo musí obsahovat velká písmena, malá písmena, číslice a speciální znak.' };
-    }
+    const violation = checkPassword(password);
+    if (violation) return { ok: false, errorKey: `auth.password.errors.${violation}` };
 
     const normalizedUsername = username.trim().toLowerCase();
     const normalizedEmail = email.trim().toLowerCase();
@@ -357,7 +365,7 @@ async function bootstrapAdmin(pool, { username, displayName, email, password, mu
     if (existing.rows.length > 1) {
         return {
             ok: false,
-            error: 'V instalaci existuje více aktivních admin účtů. Dokončete správu účtů v administraci nebo použijte repair flow.',
+            errorKey: 'install.errors.more_admins',
         };
     }
 
@@ -371,7 +379,7 @@ async function bootstrapAdmin(pool, { username, displayName, email, password, mu
         `, [normalizedUsername, userId]);
 
         if (conflict.rows.length > 0) {
-            return { ok: false, error: 'Zvolené uživatelské jméno už používá jiný účet.' };
+            return { ok: false, errorKey: 'install.errors.username_taken' };
         }
 
         const result = await pool.query(`
@@ -697,6 +705,8 @@ async function getInstallSummary(pool) {
 module.exports = {
     detectInstallMode,
     checkAndApplyUpgradeIfNeeded,
+    checkEnvironment,
+    enableC3Module,
     getInstallRow,
     getInstallSummary,
     acquireLock,
