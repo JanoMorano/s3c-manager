@@ -48,6 +48,8 @@ There is no tool for deleting, imports, readiness exceptions, users or settings.
 
 - A tool calls the normal API as the owner of the token. Roles, [group permissions](group-permissions.md), validation, conflict detection, the publish gate and the audit log apply.
 - A token works only for MCP, not for the rest of the API. Only its SHA-256 hash is stored.
-- A token stops working when it expires, when the user is disabled or must change the password, and when an administrator resets the password.
+- A token stops working when it expires, when the user is disabled, changes or must change the password, and when an administrator resets the password or revokes the token in Administration → Users.
+- A token of an AD/OIDC user also needs a sign-in within the last 30 days (`MCP_SSO_MAX_IDLE_DAYS`), because an account disabled only in the directory is not known to the application.
+- The audit log marks changes made through MCP with the number of the token.
 - What an assistant reads goes to the provider of its model. Allow MCP only for assistants that may process your data; on a classified network use a model that runs inside it.
 - Texts in the catalogue can contain instructions aimed at an assistant. Prefer read-only tokens and let the client ask before every change.

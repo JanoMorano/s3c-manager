@@ -17,7 +17,7 @@ Current application package baseline:
 
 | Area | Version baseline |
 |---|---|
-| Application release | 1.5.0 |
+| Application release | 1.5.1 |
 | Frontend runtime | Next.js 16.2, React 19.2, TypeScript 6.0 |
 | Frontend styling | Tailwind CSS 4.2, `@tailwindcss/postcss` 4.2, CSS Modules |
 | Middleware runtime | Express 5.2, PostgreSQL `pg` 8.20 |
@@ -251,8 +251,10 @@ Recommended cadence:
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_VERSION` | `1.5.0` | Application release version used by install/upgrade detection and visible release metadata |
+| `APP_VERSION` | `1.5.1` | Application release version used by install/upgrade detection and visible release metadata |
 | `MCP_ENABLED` | `false` | Endpoint for AI assistants, `/api/v1/mcp` ([docs](mcp.md)) |
+| `MCP_SSO_MAX_IDLE_DAYS` | `30` | MCP tokens of AD/OIDC users need a sign-in within this many days (`0` = no check) |
+| `TRUSTED_PROXY_HOPS` | not set | Reverse proxies in front of the application: `0` none, `1` one. Not set: one is assumed when `X-Forwarded-For` is present. Docker Desktop shows its own gateway address instead of the client |
 | `PORT` | `4000` | Express middleware port |
 | `NEXT_PORT` | `3000` | Next.js port |
 | `CORS_ORIGINS` | `http://localhost:8080` | Allowed CORS origins |

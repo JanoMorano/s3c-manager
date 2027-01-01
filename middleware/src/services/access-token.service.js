@@ -3,6 +3,7 @@
 
 const crypto = require('crypto');
 const { getPlatformPool } = require('../db/pool');
+const config = require('../config');
 
 const PREFIX = 's3c_mcp_';
 const MAX_ACTIVE = 20;
@@ -67,9 +68,34 @@ async function authenticate(token) {
           AND u.id = t.user_id
           AND u.is_active = TRUE
           AND u.must_change_password = FALSE
+          AND (u.auth_provider <> 'ad' OR $2::integer = 0
+               OR u.last_sso_login_at > CURRENT_TIMESTAMP - make_interval(days => $2::integer))
         RETURNING t.id AS token_id, t.can_write, u.id, u.username, u.role, u.display_name
-    `, [hash(token)]);
+    `, [hash(token), config.mcp?.ssoMaxIdleDays ?? 30]);
     return result.rows[0] ?? null;
 }
 
-module.exports = { PREFIX, MAX_DAYS, list, create, revoke, revokeAll, authenticate };
+/** Valid tokens of all users, for administrators. */
+async function listAll() {
+    const result = await getPlatformPool().query(`
+        SELECT t.id, t.name, t.token_hint, t.can_write, t.created_at, t.expires_at, t.last_used_at, u.username, u.display_name, u.is_active
+        FROM platform.access_token t
+        JOIN platform.users u ON u.id = t.user_id
+        WHERE t.revoked_at IS NULL AND t.expires_at > CURRENT_TIMESTAMP
+        ORDER BY t.last_used_at DESC NULLS LAST, t.id DESC
+    `);
+    return result.rows;
+}
+
+async function revokeAny(id) {
+    const result = await getPlatformPool().query(`
+        UPDATE platform.access_token t
+        SET revoked_at = CURRENT_TIMESTAMP
+        FROM platform.users u
+        WHERE t.id = $1 AND t.revoked_at IS NULL AND u.id = t.user_id
+        RETURNING t.id, t.name, u.username
+    `, [id]);
+    return result.rows[0] ?? null;
+}
+
+module.exports = { PREFIX, MAX_DAYS, list, create, revoke, revokeAll, listAll, revokeAny, authenticate };

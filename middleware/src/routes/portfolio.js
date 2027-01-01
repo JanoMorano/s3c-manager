@@ -5,14 +5,11 @@ const repo = require('../db/portfolio.repo');
 const audit = require('../db/audit.repo');
 const { requireAuth } = require('../middleware/auth');
 const { canView, canEdit } = require('../middleware/rbac');
+const { actorFrom } = require('../utils/actor');
 
 const router = express.Router();
 
 router.use(requireAuth, canView);
-
-function actorFrom(req) {
-    return req.user?.email || req.user?.username || req.user?.display_name || 'unknown';
-}
 
 function toInteger(value) {
     if (value == null || value === '') return null;

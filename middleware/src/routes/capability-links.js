@@ -35,7 +35,7 @@ const router = express.Router({ mergeParams: true }); // mergeParams provides :u
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function getUuid(req) { return req.params.uuid; }
-function getCreatedBy(req) { return req.user?.email ?? req.user?.username ?? null; }
+function getCreatedBy(req) { return req.user?.username ?? null; }
 
 function isMissingTable(err) {
     return err.code === '42P01';

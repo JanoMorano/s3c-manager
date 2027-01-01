@@ -65,7 +65,7 @@ const TOOLS = [
             const body = await api.get('/search/global', { q: args.query, limit: args.limit });
             return {
                 groups: (body.groups ?? [])
-                    .filter((group) => !['pages', 'help'].includes(group.key) && group.items?.length)
+                    .filter((group) => !/(^|_)(pages|help)$/.test(group.key) && group.items?.length)
                     .map((group) => ({ group: group.key, items: group.items.map((item) => pick(item, ['code', 'title', 'description', 'status', 'href'])) })),
             };
         },

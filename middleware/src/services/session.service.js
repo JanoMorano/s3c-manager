@@ -36,14 +36,20 @@ function hashToken(token) {
     return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function generateTokens(user) {
-    const access = jwt.sign({
+/** `via` marks requests made on behalf of the user, e.g. `mcp/12`; see getRequestOrigin. */
+function generateAccessToken(user, { via } = {}) {
+    return jwt.sign({
         typ: ACCESS_TYPE,
         sub: user.id,
         username: user.username,
         role: user.role,
         display_name: user.display_name ?? null,
+        ...(via ? { via } : {}),
     }, config.jwt.secret, signOptions(`${config.jwt.expiryMinutes}m`));
+}
+
+function generateTokens(user) {
+    const access = generateAccessToken(user);
     const refresh = jwt.sign(
         { typ: REFRESH_TYPE, sub: user.id, jti: crypto.randomUUID() },
         config.jwt.secret,
@@ -108,6 +114,7 @@ async function revokeAllSessions(userId) {
 }
 
 module.exports = {
+    generateAccessToken,
     generateTokens,
     verifyAccessToken,
     verifyRefreshToken,

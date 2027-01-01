@@ -20,6 +20,7 @@ const { optionalAuth } = require('./middleware/auth');
 const { MODULE_CODES } = require('./modules/manifest');
 const { buildApiRouteGroups, mountApiRouteGroups } = require('./modules/api-route-groups');
 const { parseActiveModuleCodes } = require('./modules/module-runtime');
+const { trustProxySetting } = require('./utils/client-address');
 const installSvc      = require('./services/install.service');
 
 const app = express();
@@ -31,8 +32,7 @@ function buildModuleGate(moduleCode) {
     return requireModuleApiEnabled(moduleCode, message);
 }
 
-// Important for reverse proxy setups (nginx, Docker, Kubernetes)
-app.set('trust proxy', 1);
+app.set('trust proxy', trustProxySetting(config.app.trustedProxyHops));
 
 app.use(attachRequestContext);
 
@@ -316,6 +316,10 @@ function logRuntimeSecurityWarnings() {
 
     if (config.app.env === 'production' && weakMarkers.some((marker) => dbPassword.toLowerCase() === marker)) {
         logger.warn('security: database password appears placeholder-like; rotate before production use');
+    }
+
+    if (config.app.trustedProxyHops === null && config.app.env === 'production') {
+        logger.warn('security: TRUSTED_PROXY_HOPS is not set; client addresses come from X-Forwarded-For. Set 0 without a reverse proxy, 1 behind one');
     }
 
     if (isPlaceholderSecret(config.install?.setupToken) && config.app.env !== 'test') {

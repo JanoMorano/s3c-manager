@@ -60,6 +60,8 @@ const config = {
         env: process.env.NODE_ENV || 'development',
         port: parseNumber(process.env.PORT, 4000),
         name: 'Service Catalogue API',
+        // Reverse proxies in front of the application; null = not set. See utils/client-address.js.
+        trustedProxyHops: parseNumber(process.env.TRUSTED_PROXY_HOPS, null),
     },
 
     db: {
@@ -170,6 +172,9 @@ const config = {
 
     mcp: {
         enabled: parseBool(process.env.MCP_ENABLED, false),
+        // Tokens of AD/OIDC accounts need a recent sign-in, because an account disabled
+        // only in the directory is not known here. 0 = no check.
+        ssoMaxIdleDays: parseNumber(process.env.MCP_SSO_MAX_IDLE_DAYS, 30),
     },
 
     cors: {
@@ -210,6 +215,8 @@ const config = {
         auth: {
             windowMs: 15 * 60 * 1000,
             max: parseNumber(process.env.AUTH_RATE_LIMIT_IP_MAX, 20),
+            // Failed attempts per TCP peer: a client, or everybody behind one reverse proxy.
+            peerMax: parseNumber(process.env.AUTH_RATE_LIMIT_PEER_MAX, 200),
             // Failed attempts per account; does not depend on client-supplied addresses.
             accountMax: parseNumber(process.env.AUTH_RATE_LIMIT_ACCOUNT_MAX, 10),
         },

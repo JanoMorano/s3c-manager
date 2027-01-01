@@ -204,7 +204,7 @@ describe('portfolio routes', () => {
             tableName: 'ServicePortfolio',
             recordLabel: 'C2',
             action: 'INSERT',
-            performedBy: 'tester@example.com',
+            performedBy: 'tester',
         }));
     });
 
@@ -227,7 +227,7 @@ describe('portfolio routes', () => {
             tableName: 'ServicePortfolio',
             recordLabel: 'APP',
             action: 'UPDATE',
-            performedBy: 'tester@example.com',
+            performedBy: 'tester',
         }));
     });
 

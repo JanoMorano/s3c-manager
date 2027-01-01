@@ -7,6 +7,7 @@ const repo = require('../db/governance.repo');
 const audit = require('../db/audit.repo');
 const { getServiceReadiness } = require('../services/readiness');
 const { parseCsvFilter, parseTextFilter, parseIntFilter } = require('../utils/query-filters');
+const { actorFrom } = require('../utils/actor');
 
 const router = express.Router();
 
@@ -21,10 +22,6 @@ function paging(req) {
 
 function sendItems(res, items) {
     res.json({ items, count: items.length });
-}
-
-function actorFrom(req) {
-    return req.user?.email || req.user?.username || req.user?.display_name || 'unknown';
 }
 
 function truthyFlag(value) {

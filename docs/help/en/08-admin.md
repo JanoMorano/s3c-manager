@@ -63,7 +63,7 @@ The page Sign-in shows the state of OpenID Connect; you change it only in the en
 
 ## AI assistants (MCP)
 
-Set `MCP_ENABLED=true` and restart. Users then create their own tokens in the profile, see [09 User](09-user.md). A token has the rights of its owner including group restrictions. Resetting the password revokes the tokens. What an assistant reads goes to the provider of its model; for non-public data allow only an assistant with a model in your own network.
+Set `MCP_ENABLED=true` and restart. Users then create their own tokens in the profile, see [09 User](09-user.md). A token has the rights of its owner including group restrictions. Changing or resetting the password revokes the tokens. Valid tokens of all users are at the end of the **Users** page, where you can revoke them. Tokens of AD users stop working after 30 days without a sign-in (`MCP_SSO_MAX_IDLE_DAYS`). The change log shows the token number for changes made by an assistant. What an assistant reads goes to the provider of its model; for non-public data allow only an assistant with a model in your own network.
 
 ## Common scenarios
 

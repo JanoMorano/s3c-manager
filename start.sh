@@ -63,7 +63,7 @@ PORT="${MIDDLEWARE_PORT}" node /app/middleware/src/server.js &
 BACKEND_PID=$!
 
 echo "▶ Starting Next.js frontend on port ${FRONTEND_PORT}..."
-PORT="${FRONTEND_PORT}" HOSTNAME="0.0.0.0" MIDDLEWARE_URL="${MIDDLEWARE_URL}" node /app/frontend/server.js &
+PORT="${FRONTEND_PORT}" HOSTNAME="0.0.0.0" MIDDLEWARE_URL="${MIDDLEWARE_URL}" node --import /app/frontend/peer-address.mjs /app/frontend/server.js &
 FRONTEND_PID=$!
 
 echo "✅ Service Catalogue is running"
