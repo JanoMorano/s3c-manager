@@ -224,7 +224,7 @@
 .readinessTableHeader,
 .readinessTableRow {
   display: grid;
-  grid-template-columns: minmax(220px, 1.3fr) minmax(220px, 1fr) 110px 150px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 96px 120px;
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-3) var(--space-4);

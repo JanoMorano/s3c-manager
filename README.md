@@ -232,7 +232,7 @@ For details, see [docs/import-formats.md](docs/import-formats.md).
 
 ```bash
 cd middleware && npm ci && npm test
-cd ../frontend && npm ci && npm run lint && npm run lint:i18n && npm test && npm run build
+cd ../frontend && npm ci && npm run lint && npm run lint:i18n && npm run lint:help && npm test && npm run build
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for coding and review rules.

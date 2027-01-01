@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T09:53:33.511Z",
+  "generated_at": "2027-01-01T10:34:17.534Z",
   "description": "Generated corpus of legacy/static frontend UI strings. Translate cs/en values; do not edit source keys manually.",
   "locales": [
     "cs",
@@ -2897,6 +2897,7 @@
         "frontend/app/admin/c3-entities/config.tsx",
         "frontend/app/administration/groups/[id]/page.tsx",
         "frontend/app/administration/import/page.tsx",
+        "frontend/app/administration/logs/page.tsx",
         "frontend/app/c3-entities/PublicC3EntityDetailPage.tsx",
         "frontend/app/catalogue/page.tsx",
         "frontend/app/cockpit/my-tasks/page.tsx",
@@ -3720,6 +3721,7 @@
       "cs": "en-GB",
       "en": "en-GB",
       "files": [
+        "frontend/app/administration/logs/page.tsx",
         "frontend/app/cockpit/my-tasks/page.tsx",
         "frontend/app/operations/decisions/page.tsx",
         "frontend/app/operations/page.tsx",
@@ -4719,15 +4721,6 @@
       "en": "Incoming",
       "files": [
         "frontend/app/import/page.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.info.1cy4u",
-      "source": "Info",
-      "cs": "Info",
-      "en": "Info",
-      "files": [
-        "frontend/app/administration/groups/[id]/page.tsx"
       ]
     },
     {
@@ -9928,25 +9921,9 @@
       "cs": "S3C Manager",
       "en": "S3C Manager",
       "files": [
-        "frontend/app/components/AppShell.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.s3c_manager_help.jduas1",
-      "source": "S3C Manager Help",
-      "cs": "Nápověda S3C Manager",
-      "en": "S3C Manager Help",
-      "files": [
+        "frontend/app/components/AppShell.tsx",
+        "frontend/app/help-cs/[[...slug]]/page.tsx",
         "frontend/app/help-en/[[...slug]]/page.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.s3c_manager_napoveda.1ktxks",
-      "source": "S3C Manager nápověda",
-      "cs": "Nápověda S3C Manager",
-      "en": "S3C Manager Help",
-      "files": [
-        "frontend/app/help-cs/[[...slug]]/page.tsx"
       ]
     },
     {
@@ -12130,6 +12107,7 @@
         "frontend/app/administration/groups/page.tsx",
         "frontend/app/administration/import/page.tsx",
         "frontend/app/administration/installation/page.tsx",
+        "frontend/app/administration/logs/page.tsx",
         "frontend/app/administration/page.tsx",
         "frontend/app/administration/users/page.tsx",
         "frontend/app/administration/web/OidcStatus.tsx",

@@ -7,6 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
+    "help:build": "node scripts/build-help.mjs",
+    "lint:help": "node scripts/build-help.mjs --check",
     "lint:modules": "node ../scripts/validate-module-boundaries.mjs",
     "lint:i18n": "node scripts/i18n-audit.mjs --check",
     "i18n:translate-cs": "node scripts/translate-generated-cs.mjs",

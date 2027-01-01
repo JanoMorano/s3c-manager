@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import './globals.css';
-import './_help/help.css';
 import AppShell from './components/AppShell';
 import I18nProvider from './i18n/I18nProvider';
 import { ThemeProvider } from '@/features/theme/ThemeContext';

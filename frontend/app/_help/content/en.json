@@ -1,0 +1,398 @@
+[
+ {
+  "key": "index",
+  "name": "Contents",
+  "title": "S3C Manager - user and administrator manual",
+  "sections": [
+   {
+    "id": "where-to-look",
+    "title": "Where to look"
+   },
+   {
+    "id": "menu",
+    "title": "Menu"
+   }
+  ],
+  "html": "<h1 id=\"s3c-manager-user-and-administrator-manual\">S3C Manager - user and administrator manual</h1>\n<p>The manual has 12 chapters. Start with what you need to do.</p>\n<figure><a href=\"/img/help/en/overview.webp\" target=\"_blank\"><img src=\"/img/help/en/overview.webp\" alt=\"Overview with the work queue\" loading=\"lazy\"></a></figure>\n<h2 id=\"where-to-look\">Where to look</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>I want to</th><th>Chapter</th></tr></thead><tbody><tr><td>See what needs attention today</td><td><a href=\"/help-en/03-cocpit\">03 Overview and tasks</a></td></tr><tr><td>Find, create or edit a service</td><td><a href=\"/help-en/04-services\">04 Services</a></td></tr><tr><td>Find out why a service cannot be published</td><td><a href=\"/help-en/06-governance\">06 Governance</a></td></tr><tr><td>Assess the impact of a change</td><td><a href=\"/help-en/10-analysis\">10 Analysis</a></td></tr><tr><td>Upload data from a spreadsheet or another system</td><td><a href=\"/help-en/07-import\">07 Import</a></td></tr><tr><td>Set up users, groups and sign-in</td><td><a href=\"/help-en/08-admin\">08 Administration</a></td></tr><tr><td>Connect an AI assistant</td><td><a href=\"/help-en/09-user\">09 User</a></td></tr><tr><td>Integrate another application</td><td><a href=\"/help-en/11-api\">11 API</a></td></tr><tr><td>Install a new instance</td><td><a href=\"/help-en/01-install\">01 Installation</a></td></tr></tbody></table></div>\n<h2 id=\"menu\">Menu</h2>\n<p>The menu on the left has six sections. The pages of each section are tabs at the top. You see only the sections that your role allows and that are turned on in the instance.</p>\n<div class=\"tableScroll\"><table><thead><tr><th>Section</th><th>Tabs</th><th>Who sees it</th></tr></thead><tbody><tr><td>Overview</td><td>Work queue, My tasks</td><td>everyone</td></tr><tr><td>Services</td><td>Service list, Catalogue, Relationship graph, Portfolios</td><td>everyone</td></tr><tr><td>Capabilities and C3</td><td>Capabilities, Capability maps, C3 reference</td><td>editors and administrators, with the C3 module</td></tr><tr><td>Governance</td><td>Readiness, Reviews, Decisions, Summary</td><td>everyone, with the Governance module</td></tr><tr><td>Import</td><td>Import runs, Upload data, Import profiles</td><td>editors and administrators</td></tr><tr><td>Administration</td><td>Users, Groups, Sign-in, Reference data, Logs, Installation</td><td>administrators</td></tr></tbody></table></div>\n<p>On a phone the menu is at the bottom: Overview, Services, Governance and More. <strong>More</strong> holds the other sections, help and your profile.</p>\n<p>Every page has a search of the whole application at the top (<code>Ctrl K</code>), a <strong>New service</strong> button for editors and a switch between the light and dark theme. The page of a single record has a link back to the list in the top left corner.</p>"
+ },
+ {
+  "key": "01-install",
+  "name": "01 Installation",
+  "title": "Installation, first-run wizard and operational prerequisites",
+  "sections": [
+   {
+    "id": "why-the-installer-matters",
+    "title": "Why the installer matters"
+   },
+   {
+    "id": "environment-requirements",
+    "title": "Environment requirements"
+   },
+   {
+    "id": "the-12-installer-screens",
+    "title": "The 12 installer screens"
+   },
+   {
+    "id": "key-fields-and-choices",
+    "title": "Key fields and choices"
+   },
+   {
+    "id": "administrator-panel-after-deployment",
+    "title": "Administrator panel after deployment"
+   }
+  ],
+  "html": "<h1 id=\"installation-first-run-wizard-and-operational-prerequisites\">Installation, first-run wizard and operational prerequisites</h1>\n<p>The installer prepares the database, the first administrator account, enabled modules and optional seed or import data. It is the only part of the application available before normal sign-in, therefore it is protected by installation state and setup token.</p>\n<h2 id=\"why-the-installer-matters\">Why the installer matters</h2>\n<p>In an enterprise tool, installation is not just a technical form. It defines instance identity, security posture, database connectivity, first accountable administrator and enabled modules. From an ITIL perspective it moves the deployment into a ready-for-operation state. From a governance perspective it creates the first auditable base for service, capability and C3 management.</p>\n<h2 id=\"environment-requirements\">Environment requirements</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Area</th><th>Minimum</th><th>Recommended</th><th>Why it matters</th></tr></thead><tbody><tr><td>CPU</td><td>2 vCPU</td><td>4 vCPU</td><td>Frontend, middleware, PostgreSQL, imports and graphs can run at the same time.</td></tr><tr><td>RAM</td><td>4 GB</td><td>8 GB or more</td><td>PostgreSQL, Next.js runtime and import dry-runs need memory for larger files.</td></tr><tr><td>Disk</td><td>10 GB</td><td>20 GB plus backup space</td><td>Database, uploads, exports, logs and backups need persistent storage.</td></tr><tr><td>Docker</td><td>Docker Engine 24+, Compose v2.20+</td><td>Current stable version</td><td>Standard local and production runtime.</td></tr><tr><td>Secrets</td><td>JWT secret and DB password</td><td>File secrets or vault</td><td>Authentication and database access must not depend on committed source files.</td></tr></tbody></table></div>\n<h2 id=\"the-12-installer-screens\">The 12 installer screens</h2>\n<p>The wizard starts with an application description and CZE/ENG language selection, then checks instance state and setup token, stores instance configuration, verifies secrets and database connectivity, creates the first admin, enables modules, plans data, previews imports, executes installation and shows the final summary.</p>\n<ul><li><strong>01 Welcome:</strong> Application purpose and language choice.</li><li><strong>02 Setup token:</strong> Instance state, setup token and install start.</li><li><strong>03 Configuration:</strong> Name, public URL, timezone, storage path and HTTPS mode.</li><li><strong>04 Secrets:</strong> JWT, DB credentials and safe secret handling checklist.</li><li><strong>05 Admin:</strong> First local administrator and password rules.</li><li><strong>06 Connectivity:</strong> PostgreSQL and schema readiness.</li><li><strong>07 Modules:</strong> Service Catalogue Core and optional C3 Taxonomy.</li><li><strong>08 Data plan:</strong> Reference data, business data and demo data choices.</li><li><strong>09 Upload:</strong> Initial CSV, XLSX or JSON files.</li><li><strong>10 Preview:</strong> Column, row, error and warning preview.</li><li><strong>11 Execute:</strong> Final install, seed, import and execution log.</li><li><strong>12 Summary:</strong> Result, version, schema, modules and import statistics.</li></ul>\n<h2 id=\"key-fields-and-choices\">Key fields and choices</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Field / choice</th><th>Meaning</th><th>Validation</th><th>Impact</th></tr></thead><tbody><tr><td>Application environment</td><td>CZE or ENG environment.</td><td>Only cs and en are accepted.</td><td>Sets the installer language and default locale cookie.</td></tr><tr><td>Setup token</td><td>Secret token for write steps before login.</td><td>Must match server configuration.</td><td>Without it the instance cannot be bootstrapped safely.</td></tr><tr><td>Base URL</td><td>Public URL used by real users.</td><td>Should match the production reverse proxy URL.</td><td>Affects links, SSO callbacks, personal queues and exports.</td></tr><tr><td>Storage path</td><td>Writable path inside the app runtime.</td><td>Must exist and be mounted.</td><td>Used by uploads, imports, exports and future attachments.</td></tr><tr><td>First admin</td><td>Root local administrator account.</td><td>Requires strong password and unique username.</td><td>Starts RBAC and administration ownership.</td></tr></tbody></table></div>\n<h2 id=\"administrator-panel-after-deployment\">Administrator panel after deployment</h2>\n<p>After installation, administrators use Administration / Installation for readiness checks, schema information, repair signals, module state and operational diagnostics. It is not a second installer; it is a safe operational view of the installed instance.</p>"
+ },
+ {
+  "key": "02-welcome",
+  "name": "02 Application purpose",
+  "title": "What S3C Manager is and where it fits in enterprise governance",
+  "sections": [
+   {
+    "id": "short-definition",
+    "title": "Short definition"
+   },
+   {
+    "id": "what-it-is-and-what-it-is-not",
+    "title": "What it is and what it is not"
+   },
+   {
+    "id": "best-use",
+    "title": "Best use"
+   },
+   {
+    "id": "process-place-in-the-organization",
+    "title": "Process place in the organization"
+   },
+   {
+    "id": "when-not-to-deploy-it",
+    "title": "When not to deploy it"
+   }
+  ],
+  "html": "<h1 id=\"what-s3c-manager-is-and-where-it-fits-in-enterprise-governance\">What S3C Manager is and where it fits in enterprise governance</h1>\n<p>S3C Manager is best used as a governance-first cockpit above services, capabilities, C3/FMN relations and readiness. It is not a ticketing system, monitoring platform, full CMDB or replacement for an Enterprise Architecture repository.</p>\n<h2 id=\"short-definition\">Short definition</h2>\n<p>The application answers practical portfolio and governance questions: what services exist, who owns them, which capabilities and C3 elements they support, whether they are ready for publication or change, where coverage gaps exist and what will be affected by a change.</p>\n<h2 id=\"what-it-is-and-what-it-is-not\">What it is and what it is not</h2>\n<ul><li><strong>Governance cockpit:</strong> Decision, readiness, ownership, exception and review context in one place.</li><li><strong>Service catalogue:</strong> A managed catalogue of services, offerings, owners, lifecycle state and consumer-facing context.</li><li><strong>Capability and C3/FMN cockpit:</strong> Mapping between services, business capabilities, C3 capabilities, spirals, applications and data objects.</li><li><strong>Not ticketing or monitoring:</strong> It references operational readiness and decisions, but does not replace incident queues or live telemetry.</li><li><strong>Not a full CMDB:</strong> It keeps service-relevant dependencies and ownership, not every infrastructure configuration item.</li><li><strong>Not an EA repository:</strong> It supports architecture mapping without becoming a full ArchiMate modelling repository.</li></ul>\n<h2 id=\"best-use\">Best use</h2>\n<p>Use S3C Manager when an organization needs a shared decision surface between service management, architecture, ITSM and project delivery. It is especially useful before service publication, during portfolio review, while resolving capability gaps, and before change or release decisions.</p>\n<h2 id=\"process-place-in-the-organization\">Process place in the organization</h2>\n<ul><li><strong>Service intake / demand:</strong> Capture a new service or change request with owner, purpose, lifecycle and initial capability context.</li><li><strong>Service portfolio management:</strong> Classify services by portfolio, lifecycle, criticality, duplication and risk.</li><li><strong>Architecture and capability mapping:</strong> Map services to capabilities, C3 elements, applications, data objects and integrations.</li><li><strong>Service design:</strong> Complete offering, SLA, support model, dependencies, reviewers and security attributes.</li><li><strong>Readiness gate:</strong> Check whether the service can be published, changed or retired.</li><li><strong>Governance review:</strong> Approve, reject or defer as an auditable decision. An administrator approves exceptions.</li><li><strong>Change / release / transition:</strong> Use impact analysis before changing a service, capability or C3 item.</li><li><strong>Operate and improve:</strong> Track due reviews, warnings, governance queue, owner load, gaps and overlaps.</li></ul>\n<h2 id=\"when-not-to-deploy-it\">When not to deploy it</h2>\n<p>Do not use S3C Manager as the only tool for incident handling, monitoring, detailed asset discovery or complex enterprise modelling. In those cases it should integrate with the specialist system and keep only the governance and catalogue context.</p>"
+ },
+ {
+  "key": "03-cocpit",
+  "name": "03 Overview and tasks",
+  "title": "Overview and my tasks",
+  "sections": [
+   {
+    "id": "the-numbers-at-the-top",
+    "title": "The numbers at the top"
+   },
+   {
+    "id": "work-queue",
+    "title": "Work queue"
+   },
+   {
+    "id": "my-tasks",
+    "title": "My tasks"
+   },
+   {
+    "id": "what-to-do-by-role",
+    "title": "What to do by role"
+   },
+   {
+    "id": "common-questions",
+    "title": "Common questions"
+   }
+  ],
+  "html": "<h1 id=\"overview-and-my-tasks\">Overview and my tasks</h1>\n<p>The overview is the first page after sign-in. It shows what is waiting, and every item leads to the place where you resolve it.</p>\n<figure><a href=\"/img/help/en/overview.webp\" target=\"_blank\"><img src=\"/img/help/en/overview.webp\" alt=\"Overview\" loading=\"lazy\"></a></figure>\n<h2 id=\"the-numbers-at-the-top\">The numbers at the top</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Number</th><th>Meaning</th><th>Leads to</th></tr></thead><tbody><tr><td>services in total</td><td>all services including drafts and retired ones</td><td>service list</td></tr><tr><td>ready</td><td>services that nothing prevents from being published</td><td>Governance → Readiness</td></tr><tr><td>blocked</td><td>services that fail at least one mandatory rule</td><td>Governance → Readiness</td></tr><tr><td>reviews overdue</td><td>assigned reviews and service review dates that have passed</td><td>Governance → Reviews</td></tr></tbody></table></div>\n<p>A service can count twice in &quot;reviews overdue&quot;: once for an assigned review and once for its own review date.</p>\n<h2 id=\"work-queue\">Work queue</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Kind</th><th>What it is</th><th>What to do</th></tr></thead><tbody><tr><td>Blocker</td><td>The service lacks mandatory data, such as an owner or an SLA.</td><td>The link on the right opens the right part of the editor. Without the right to edit it opens the service.</td></tr><tr><td>Overdue</td><td>An assigned review or the service review should have been done.</td><td>Finish the review or start a new one.</td></tr><tr><td>Data quality</td><td>Relations between services that nobody confirmed, usually from an import.</td><td>Check the relations in the graph.</td></tr></tbody></table></div>\n<p><strong>Only mine</strong> keeps the services where you are the owner, steward or delivery manager, and the reviews assigned to you. The queue refreshes every minute.</p>\n<blockquote>A service is &quot;yours&quot; when the e-mail or name in its role matches the e-mail, user name or display name in your profile. If &quot;Only mine&quot; is empty and should not be, check the e-mail in your profile first.</blockquote>\n<h2 id=\"my-tasks\">My tasks</h2>\n<p>The page <a href=\"/cockpit/my-tasks\"><code>/cockpit/my-tasks</code></a> shows only your work:</p>\n<ul><li><strong>My reviews</strong> assigned to you, with the due date.</li><li><strong>Blockers</strong> of your services.</li><li><strong>My services</strong> and their next review.</li><li><strong>Latest decisions</strong> that concern you.</li></ul>\n<h2 id=\"what-to-do-by-role\">What to do by role</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Role</th><th>Start here</th><th>Then</th></tr></thead><tbody><tr><td>Service owner</td><td>Overview → Only mine</td><td>Remove blockers, complete the data and ask for a review.</td></tr><tr><td>Reviewer</td><td>My tasks or Governance → Reviews</td><td>Check readiness, decide and write the rationale.</td></tr><tr><td>Manager</td><td>the numbers and Governance → Summary</td><td>See who has the next step and which owner is overloaded.</td></tr><tr><td>Architect</td><td>Capabilities and C3</td><td>Go through gaps and overlaps and correct mappings.</td></tr><tr><td>Administrator</td><td>Overview → All services</td><td>When many services lack the same data, look for the cause in reference data or the import.</td></tr></tbody></table></div>\n<h2 id=\"common-questions\">Common questions</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody><tr><td>Why is a retired service blocked?</td><td>The rules apply to all services. Add the data or ask an administrator for an exception.</td></tr><tr><td>Why does &quot;blocked&quot; differ from the filter Completeness below 50%?</td><td>Blockers come from mandatory rules, completeness from the amount of filled-in data. A service with 60% can be blocked.</td></tr><tr><td>Why do I see only the total number of services?</td><td>Your group has no access to readiness or reviews. See <a href=\"/help-en/08-admin\">08 Administration</a>.</td></tr><tr><td>Why is there no overview?</td><td>The Governance module is off. The service list works without it.</td></tr></tbody></table></div>"
+ },
+ {
+  "key": "04-services",
+  "name": "04 Services",
+  "title": "Catalogue, service page and editor",
+  "sections": [
+   {
+    "id": "why-the-service-catalogue-matters",
+    "title": "Why the service catalogue matters"
+   },
+   {
+    "id": "main-pages",
+    "title": "Main pages"
+   },
+   {
+    "id": "service-list",
+    "title": "Service list"
+   },
+   {
+    "id": "service-page",
+    "title": "Service page"
+   },
+   {
+    "id": "editor",
+    "title": "Editor"
+   },
+   {
+    "id": "lifecycle",
+    "title": "Lifecycle"
+   },
+   {
+    "id": "readiness-rules-connected-to-a-service",
+    "title": "Readiness rules connected to a service"
+   },
+   {
+    "id": "typical-scenarios",
+    "title": "Typical scenarios"
+   },
+   {
+    "id": "common-mistakes",
+    "title": "Common mistakes"
+   }
+  ],
+  "html": "<h1 id=\"catalogue-service-page-and-editor\">Catalogue, service page and editor</h1>\n<p>The service area is the core working space for service owners and catalogue administrators. It covers catalogue browsing, service list, service detail, graph view, editor, portfolio and new service intake.</p>\n<h2 id=\"why-the-service-catalogue-matters\">Why the service catalogue matters</h2>\n<p>A service is the main governance object. It connects consumer value, ownership, lifecycle, offering evidence, support model, dependencies, capability mapping and governance decisions.</p>\n<h2 id=\"main-pages\">Main pages</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Page</th><th>Route</th><th>Purpose</th></tr></thead><tbody><tr><td>Catalogue browse</td><td><a href=\"/catalogue\"><code>/catalogue</code></a></td><td>Business-friendly entry point for browsing service portfolios and audience views.</td></tr><tr><td>Service list</td><td><a href=\"/services/list\"><code>/services/list</code></a></td><td>Operational list with filters, search, columns and export.</td></tr><tr><td>Service graph</td><td><a href=\"/services/graph\"><code>/services/graph</code></a></td><td>Visual relation map across services and dependencies.</td></tr><tr><td>Service detail</td><td><code>/services/{id}</code></td><td>Service page for owners, support, request and governance context.</td></tr><tr><td>Service detail graph</td><td><code>/services/{id}/graph</code></td><td>Focused graph around one service and its dependencies.</td></tr><tr><td>Service editor</td><td><code>/services/{id}/edit</code></td><td>Controlled edit form for lifecycle, owner, offering, support and mappings.</td></tr><tr><td>New service wizard</td><td><a href=\"/management/new-service\"><code>/management/new-service</code></a></td><td>Guided creation of a new catalogue service.</td></tr></tbody></table></div>\n<h2 id=\"service-list\">Service list</h2>\n<figure><a href=\"/img/help/en/service-list.webp\" target=\"_blank\"><img src=\"/img/help/en/service-list.webp\" alt=\"Service list\" loading=\"lazy\"></a></figure>\n<div class=\"tableScroll\"><table><thead><tr><th>Filter</th><th>What it does</th></tr></thead><tbody><tr><td>Search services</td><td>Searches the name, ID, descriptions, audience and other texts.</td></tr><tr><td>Portfolio</td><td>Services of one portfolio.</td></tr><tr><td>Owner</td><td>Part of the name or e-mail of anyone with a role at the service.</td></tr><tr><td>State</td><td>Draft, active, ending, retired, or ending and retired together.</td></tr><tr><td>Completeness</td><td>Share of filled-in data, or services without an owner, a way to order or a C3 capability.</td></tr><tr><td>Domain</td><td>Services available in the domain.</td></tr></tbody></table></div>\n<p>The coloured buttons below the filters show the most common gaps with the number of services. The column <strong>Next step</strong> offers the first gap that you can fix and opens the right part of the editor. The filters are part of the address, so you can send the link to a colleague. <strong>Export CSV</strong> saves the filtered services; editors and administrators see it.</p>\n<h2 id=\"service-page\">Service page</h2>\n<figure><a href=\"/img/help/en/service-detail.webp\" target=\"_blank\"><img src=\"/img/help/en/service-detail.webp\" alt=\"Service page\" loading=\"lazy\"></a></figure>\n<div class=\"tableScroll\"><table><thead><tr><th>Tab</th><th>Content</th></tr></thead><tbody><tr><td>Overview</td><td>Availability, restoration and delivery, description, value, what is included and excluded.</td></tr><tr><td>How to get it</td><td>Who can order the service and how, offerings, lead time and approval.</td></tr><tr><td>Support / SLA</td><td>Who supports the service, when and how to escalate, SLA and operational links.</td></tr><tr><td>Relationships</td><td>What the service depends on and what depends on it.</td></tr><tr><td>Governance</td><td>Readiness in detail, governance data, C3 mapping, history of owners and changes.</td></tr></tbody></table></div>\n<p>The list on the right shows the publication rules. A failed rule has a link to the place where you fix it. <strong>Edit</strong> is for editors. <strong>Order the service</strong> is shown when the service has an ordering link.</p>\n<h2 id=\"editor\">Editor</h2>\n<figure><a href=\"/img/help/en/service-editor.webp\" target=\"_blank\"><img src=\"/img/help/en/service-editor.webp\" alt=\"Service editor\" loading=\"lazy\"></a></figure>\n<p><strong>Save draft</strong> saves the changes even if some data is missing. <strong>Save &amp; publish</strong> also makes the service active and is refused with the reasons when a mandatory rule fails. The service ID does not change after creation.</p>\n<p>If someone else saved the service meanwhile, the application does not overwrite their version. It warns you, and you choose which version to keep.</p>\n<p>Areas of the editor:</p>\n<ul><li><strong>Identity and value:</strong> ID, title, type, state, portfolio, descriptions and scope.</li><li><strong>Offerings and SLA:</strong> how to order the service, offerings, availability, restoration and delivery.</li><li><strong>Ownership and support:</strong> owner, delivery manager, support model and audience.</li><li><strong>Relationships and C3 mapping:</strong> dependencies and capabilities.</li><li><strong>Evidence:</strong> imported data, for administrators.</li></ul>\n<h2 id=\"lifecycle\">Lifecycle</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>State</th><th>Can change to</th></tr></thead><tbody><tr><td><code>draft</code></td><td>design, active</td></tr><tr><td><code>design</code></td><td>draft, active</td></tr><tr><td><code>active</code></td><td>retiring, retired</td></tr><tr><td><code>retiring</code></td><td>active, retired</td></tr><tr><td><code>retired</code></td><td>retiring</td></tr></tbody></table></div>\n<p>A change to <code>active</code> is the publication. It needs all mandatory rules to pass or to have a valid exception. A new service is always a draft.</p>\n<h2 id=\"readiness-rules-connected-to-a-service\">Readiness rules connected to a service</h2>\n<p>Readiness warnings usually come from missing owner, missing summary, incomplete C3 mapping, missing offering evidence, missing review date, unclear dependency classification or absent exception. Fix the source field rather than hiding the warning.</p>\n<h2 id=\"typical-scenarios\">Typical scenarios</h2>\n<ul><li><strong>Create a service:</strong> Use the new service wizard, add owner and purpose, then complete mappings and readiness evidence.</li><li><strong>Prepare for publication:</strong> Open readiness, resolve missing fields, request review and record the decision.</li><li><strong>Assess change impact:</strong> Open the service graph and dependencies before editing relationships or lifecycle.</li><li><strong>Retire a service:</strong> Check replacements, consumers, decisions and dependencies before moving to retired.</li></ul>\n<h2 id=\"common-mistakes\">Common mistakes</h2>\n<p>Avoid using raw import evidence as the primary business description. Do not publish a service without owner, offering evidence and review context. Do not change dependencies without checking impact analysis.</p>"
+ },
+ {
+  "key": "05-capabilities_c3",
+  "name": "05 Capabilities and C3",
+  "title": "Capability management, C3 taxonomy and FMN spirals",
+  "sections": [
+   {
+    "id": "mental-model",
+    "title": "Mental model"
+   },
+   {
+    "id": "main-pages",
+    "title": "Main pages"
+   },
+   {
+    "id": "c3-entity-workspace",
+    "title": "C3 entity workspace"
+   },
+   {
+    "id": "how-to-create-and-link-a-capability",
+    "title": "How to create and link a capability"
+   },
+   {
+    "id": "governance-impact",
+    "title": "Governance impact"
+   }
+  ],
+  "html": "<h1 id=\"capability-management-c3-taxonomy-and-fmn-spirals\">Capability management, C3 taxonomy and FMN spirals</h1>\n<p>Capability and C3 views explain what a service supports and where architectural or operational gaps exist. They help architects and capability managers connect services to C3 capabilities, FMN spirals, applications, data objects and technology interactions.</p>\n<h2 id=\"mental-model\">Mental model</h2>\n<p>Capabilities describe what the organization needs to do. C3 taxonomy items provide structured command, control and communication context. Services provide concrete fulfilment. FMN spirals provide baseline grouping. The value comes from the relationships between these layers.</p>\n<h2 id=\"main-pages\">Main pages</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Page</th><th>Route</th><th>Purpose</th></tr></thead><tbody><tr><td>Capabilities workspace</td><td><a href=\"/capabilities\"><code>/capabilities</code></a></td><td>Overview of coverage, gaps and overlaps.</td></tr><tr><td>Capability detail</td><td><code>/capabilities/{slug}</code></td><td>Capability context, linked services and evidence.</td></tr><tr><td>Capability maps</td><td>/c3/capability-map-spiral7 and related routes</td><td>Visual map of C3 capabilities by baseline or spiral.</td></tr><tr><td>Expert C3 reference</td><td><a href=\"/c3/list\"><code>/c3/list</code></a></td><td>Administrative list of C3 entities and taxonomy records.</td></tr><tr><td>C3 entity detail</td><td><code>/c3/{uuid}</code></td><td>Read or edit detailed C3 entity evidence.</td></tr><tr><td>Spirals</td><td><a href=\"/spirals\"><code>/spirals</code></a></td><td>FMN spiral and baseline overview.</td></tr></tbody></table></div>\n<h2 id=\"c3-entity-workspace\">C3 entity workspace</h2>\n<ul><li><strong>Classification and hierarchy:</strong> Entity type, parent, level, spiral and taxonomy placement.</li><li><strong>Identity:</strong> External ID, title, UUID and source identifiers.</li><li><strong>Description:</strong> Human-readable explanation of purpose and scope.</li><li><strong>Source and quality:</strong> Import provenance, modification date and evidence quality.</li><li><strong>Links and completeness:</strong> Relations to services, applications, data objects and capabilities.</li><li><strong>Raw JSON / code editor:</strong> Technical evidence preserved for expert admins and imports.</li></ul>\n<h2 id=\"how-to-create-and-link-a-capability\">How to create and link a capability</h2>\n<p>Create or import the capability, verify hierarchy and external ID, map it to C3 and FMN context, link services that fulfil it, then review coverage gaps and overlaps. The final step is a governance decision or readiness action when a gap materially affects a service.</p>\n<h2 id=\"governance-impact\">Governance impact</h2>\n<p>Missing capability mapping can block publication, lower readiness score or trigger architecture review. A capability gap is not automatically a failure, but it must be understood and either resolved or accepted as a documented decision.</p>"
+ },
+ {
+  "key": "06-governance",
+  "name": "06 Governance",
+  "title": "Readiness, reviews and decisions",
+  "sections": [
+   {
+    "id": "governance-meaning",
+    "title": "Governance meaning"
+   },
+   {
+    "id": "pages",
+    "title": "Pages"
+   },
+   {
+    "id": "readiness",
+    "title": "Readiness"
+   },
+   {
+    "id": "exceptions",
+    "title": "Exceptions"
+   },
+   {
+    "id": "governance-reviews-and-decisions",
+    "title": "Governance reviews and decisions"
+   },
+   {
+    "id": "typical-scenarios",
+    "title": "Typical scenarios"
+   }
+  ],
+  "html": "<h1 id=\"readiness-reviews-and-decisions\">Readiness, reviews and decisions</h1>\n<p>Governance turns service catalogue evidence into auditable decisions. It covers readiness gates, review queues, decision records, exceptions, owner load and risk signals.</p>\n<h2 id=\"governance-meaning\">Governance meaning</h2>\n<p>The application does not only store services. It helps decide whether a service is ready to publish, change, operate or retire. The governance layer preserves why a decision was made and what evidence existed at that time.</p>\n<h2 id=\"pages\">Pages</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Page</th><th>Address</th><th>Purpose</th></tr></thead><tbody><tr><td>Readiness</td><td><a href=\"/operations/readiness\"><code>/operations/readiness</code></a></td><td>Which services pass the publication rules, and exceptions.</td></tr><tr><td>Reviews</td><td><a href=\"/operations/reviews\"><code>/operations/reviews</code></a></td><td>Assigned reviews by state.</td></tr><tr><td>Decisions</td><td><a href=\"/operations/decisions\"><code>/operations/decisions</code></a></td><td>The log of decisions.</td></tr><tr><td>Summary</td><td><a href=\"/operations\"><code>/operations</code></a></td><td>Blockers, reviews, decisions, owner load and data quality together.</td></tr></tbody></table></div>\n<p>The older address <a href=\"/operations/owner-load\"><code>/operations/owner-load</code></a> leads to the owner load panel of the Summary.</p>\n<h2 id=\"readiness\">Readiness</h2>\n<figure><a href=\"/img/help/en/readiness.webp\" target=\"_blank\"><img src=\"/img/help/en/readiness.webp\" alt=\"Service readiness\" loading=\"lazy\"></a></figure>\n<div class=\"tableScroll\"><table><thead><tr><th>Tile</th><th>Meaning</th></tr></thead><tbody><tr><td>Blocked</td><td>At least one mandatory rule fails. Start here.</td></tr><tr><td>Warnings</td><td>Only optional rules fail. Publication is possible.</td></tr><tr><td>Ready</td><td>All rules that are turned on pass.</td></tr><tr><td>Exceptions expiring</td><td>Exceptions that end within 30 days.</td></tr></tbody></table></div>\n<p>Select a service to see what is missing, why it matters and how to fix it. The mandatory rules in a new instance are: an owner, an offering or a price, a lifecycle state, a primary C3 capability and an SLA.</p>\n<h2 id=\"exceptions\">Exceptions</h2>\n<p>An exception allows publication although a rule fails. It applies to one service and one rule. <strong>Only an administrator</strong> approves or removes it; an editor has to ask for it.</p>\n<ol><li>The administrator opens Governance → Readiness and selects the service.</li><li>Below the failed rule they click <strong>Exception</strong>.</li><li>They write the reason and the end date, which must be in the future.</li></ol>\n<p>After the end date the rule applies again. Every exception and its removal is in the audit log.</p>\n<h2 id=\"governance-reviews-and-decisions\">Governance reviews and decisions</h2>\n<p>A reviewer can approve, reject or defer. The decision should include scope, rationale, expiry or follow-up where applicable. This creates an audit trail rather than a hidden judgement in a field.</p>\n<h2 id=\"typical-scenarios\">Typical scenarios</h2>\n<ul><li><strong>Service blocked before publish:</strong> Open readiness, fix missing evidence, request review, then record the decision.</li><li><strong>Service approved with risk:</strong> Ask an administrator for an exception with a reason and an end date, and record the decision.</li><li><strong>Owner is overloaded:</strong> Use owner load to redistribute responsibility or prioritize reviews.</li><li><strong>Capability gap accepted temporarily:</strong> Record the accepted risk and review date.</li></ul>"
+ },
+ {
+  "key": "07-import",
+  "name": "07 Import",
+  "title": "Data import, dry-run validation and audit",
+  "sections": [
+   {
+    "id": "import-process-theory",
+    "title": "Import process theory"
+   },
+   {
+    "id": "route-map",
+    "title": "Route map"
+   },
+   {
+    "id": "supported-formats-and-targets",
+    "title": "Supported formats and targets"
+   },
+   {
+    "id": "dry-run-report",
+    "title": "Dry-run report"
+   },
+   {
+    "id": "post-import-actions",
+    "title": "Post-import actions"
+   },
+   {
+    "id": "who-can-import",
+    "title": "Who can import"
+   }
+  ],
+  "html": "<h1 id=\"data-import-dry-run-validation-and-audit\">Data import, dry-run validation and audit</h1>\n<p>Import brings service, reference, C3, FMN and integration evidence into the application. The safest workflow is profile selection, file upload, dry-run preview, issue review and then controlled execution.</p>\n<h2 id=\"import-process-theory\">Import process theory</h2>\n<p>Import is a governed data intake process, not a blind upload. The application should show what will be created, updated, skipped or rejected before data is written to PostgreSQL.</p>\n<h2 id=\"route-map\">Route map</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Route</th><th>Purpose</th></tr></thead><tbody><tr><td><a href=\"/import\"><code>/import</code></a></td><td>Import workspace for guided business import.</td></tr><tr><td><a href=\"/import/upload\"><code>/import/upload</code></a></td><td>Upload page with import target and profile selection.</td></tr><tr><td><a href=\"/administration/import\"><code>/administration/import</code></a></td><td>Administrative import profile management and reparsing.</td></tr></tbody></table></div>\n<h2 id=\"supported-formats-and-targets\">Supported formats and targets</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Format</th><th>Typical target</th><th>Notes</th></tr></thead><tbody><tr><td>CSV</td><td>Services and reference data</td><td>Requires stable column names and encoding.</td></tr><tr><td>JSON</td><td>Services, C3 and integration payloads</td><td>Best for system-to-system exchange.</td></tr><tr><td>XLSX</td><td>Business-maintained import sheets</td><td>Useful when source data comes from spreadsheet owners.</td></tr><tr><td>ArchiMate XML</td><td>Architecture mapping evidence</td><td>Maps architecture elements into service and capability context.</td></tr></tbody></table></div>\n<h2 id=\"dry-run-report\">Dry-run report</h2>\n<p>A dry-run should be read before execution. Focus on unknown reference values, duplicate service IDs, missing owner, unmapped C3 capability, invalid lifecycle value and rows that would overwrite existing data.</p>\n<h2 id=\"post-import-actions\">Post-import actions</h2>\n<p>After import, open the service list, readiness queue, capability coverage and import audit. Imported evidence often needs owner confirmation, governance review or manual cleanup before publication.</p>\n<h2 id=\"who-can-import\">Who can import</h2>\n<p>Editors and administrators. Users whose group restricts visible or editable data cannot import.</p>"
+ },
+ {
+  "key": "08-admin",
+  "name": "08 Administration",
+  "title": "Users, groups, sign-in and reference data",
+  "sections": [
+   {
+    "id": "why-administration-matters",
+    "title": "Why administration matters"
+   },
+   {
+    "id": "administration-areas",
+    "title": "Administration areas"
+   },
+   {
+    "id": "roles",
+    "title": "Roles"
+   },
+   {
+    "id": "groups-and-access-to-data",
+    "title": "Groups and access to data"
+   },
+   {
+    "id": "sign-in",
+    "title": "Sign-in"
+   },
+   {
+    "id": "ai-assistants-mcp",
+    "title": "AI assistants (MCP)"
+   },
+   {
+    "id": "common-scenarios",
+    "title": "Common scenarios"
+   }
+  ],
+  "html": "<h1 id=\"users-groups-sign-in-and-reference-data\">Users, groups, sign-in and reference data</h1>\n<p>Administration controls the safe operation of the instance: users, groups, roles, SSO, logs, reference data, import profiles, capability builder and installation diagnostics.</p>\n<h2 id=\"why-administration-matters\">Why administration matters</h2>\n<p>Good administration keeps the catalogue understandable and secure. Poor reference data or roles can confuse users, hide tasks from reviewers, break imports or expose functions to the wrong audience.</p>\n<h2 id=\"administration-areas\">Administration areas</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Area</th><th>Route</th><th>Purpose</th></tr></thead><tbody><tr><td>Overview</td><td><a href=\"/administration\"><code>/administration</code></a></td><td>Entry point for administrative tasks.</td></tr><tr><td>Users</td><td><a href=\"/administration/users\"><code>/administration/users</code></a></td><td>Local users, AD/SSO identity mapping, roles and language preference.</td></tr><tr><td>Groups</td><td><a href=\"/administration/groups\"><code>/administration/groups</code></a></td><td>RBAC grouping and membership.</td></tr><tr><td>Sign-in</td><td><a href=\"/administration/web\"><code>/administration/web</code></a></td><td>State of OpenID Connect and SSO through headers.</td></tr><tr><td>Reference data</td><td><a href=\"/administration/catalogue-ref\"><code>/administration/catalogue-ref</code></a></td><td>Controlled catalogues such as lifecycle, portfolio and classifications.</td></tr><tr><td>Logs</td><td><a href=\"/administration/logs\"><code>/administration/logs</code></a></td><td>Who changed what and when, with the values before and after. Read only.</td></tr><tr><td>Installation</td><td><a href=\"/administration/installation\"><code>/administration/installation</code></a></td><td>Installed state, modules, schema and repair signals.</td></tr></tbody></table></div>\n<h2 id=\"roles\">Roles</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Role</th><th>What it allows</th></tr></thead><tbody><tr><td>viewer</td><td>Read the catalogue, relations, readiness, reviews and decisions.</td></tr><tr><td>editor</td><td>Also create and edit services, relations, reviews and decisions, import, and see Capabilities and C3.</td></tr><tr><td>admin</td><td>Everything, including users, groups, sign-in, reference data, readiness exceptions and deleting services.</td></tr></tbody></table></div>\n<p>The last active administrator cannot be disabled or demoted.</p>\n<h2 id=\"groups-and-access-to-data\">Groups and access to data</h2>\n<p>The role is the upper limit. A group narrows it to selected data.</p>\n<figure><a href=\"/img/help/en/group-permissions.webp\" target=\"_blank\"><img src=\"/img/help/en/group-permissions.webp\" alt=\"Group permissions\" loading=\"lazy\"></a></figure>\n<div class=\"tableScroll\"><table><thead><tr><th>Setting</th><th>Effect</th></tr></thead><tbody><tr><td>Visible data</td><td>Nothing selected: only the role applies. As soon as you select something, members see only the selected data.</td></tr><tr><td>Editable data</td><td>The same for editing. What a member may edit, they also see.</td></tr><tr><td>Reference data</td><td>Editors may maintain the selected tables. Otherwise only an administrator may.</td></tr><tr><td>C3 taxonomy: Visible data</td><td>Which C3 data members see. Only administrators edit C3 data.</td></tr></tbody></table></div>\n<ul><li>Selections from several groups add up. Administrators are not restricted.</li><li>The name, ID and time of change of a service are always visible. An inactive group has no effect.</li><li>A change applies at once, without signing in again.</li><li>Restricted users cannot filter or sort by hidden data, and search looks only in the name and ID.</li><li>The CSV export of the service list leaves hidden data out. Other exports and imports are not available to them.</li></ul>\n<blockquote>Totals on overviews include hidden data, such as the number of services without an owner.</blockquote>\n<blockquote>Before version 1.5 the permissions were only stored. After the upgrade all permissions of active groups apply. Check them first.</blockquote>\n<h2 id=\"sign-in\">Sign-in</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Method</th><th>Where to set it up</th></tr></thead><tbody><tr><td>Local account and password</td><td>Administration → Users</td></tr><tr><td>OpenID Connect (AD FS, Entra ID, Keycloak)</td><td>environment variables <code>AUTH_OIDC_*</code></td></tr><tr><td>SSO through headers of a reverse proxy</td><td>Administration → Sign-in and a secret in the environment</td></tr></tbody></table></div>\n<p>The page Sign-in shows the state of OpenID Connect; you change it only in the environment. Groups in the company system decide the role at every sign-in. See <code>docs/sso.md</code>. Use headers only behind a proxy that removes them from client requests. Always keep one local administrator account.</p>\n<h2 id=\"ai-assistants-mcp\">AI assistants (MCP)</h2>\n<p>Set <code>MCP_ENABLED=true</code> and restart. Users then create their own tokens in the profile, see <a href=\"/help-en/09-user\">09 User</a>. A token has the rights of its owner including group restrictions. Resetting the password revokes the tokens. What an assistant reads goes to the provider of its model; for non-public data allow only an assistant with a model in your own network.</p>\n<h2 id=\"common-scenarios\">Common scenarios</h2>\n<ul><li><strong>New reviewer cannot see tasks:</strong> Check role, group membership, preferred language and assigned review ownership.</li><li><strong>Import reports unknown portfolio code:</strong> Add or correct reference data before re-running import.</li><li><strong>Enable SSO:</strong> Configure trusted headers or proxy integration, then test fallback local admin access.</li><li><strong>New spiral baseline:</strong> Use capability builder and verify it appears in capability maps and import baselines.</li></ul>"
+ },
+ {
+  "key": "09-user",
+  "name": "09 User",
+  "title": "Profile, roles and AI assistants",
+  "sections": [
+   {
+    "id": "profile-data",
+    "title": "Profile data"
+   },
+   {
+    "id": "changing-the-password",
+    "title": "Changing the password"
+   },
+   {
+    "id": "roles-and-permissions",
+    "title": "Roles and permissions"
+   },
+   {
+    "id": "ai-assistant-mcp",
+    "title": "AI assistant (MCP)"
+   },
+   {
+    "id": "my-services",
+    "title": "My services"
+   },
+   {
+    "id": "troubleshooting",
+    "title": "Troubleshooting"
+   }
+  ],
+  "html": "<h1 id=\"profile-roles-and-ai-assistants\">Profile, roles and AI assistants</h1>\n<p>Open your profile by clicking your name in the bottom left corner, on a phone through <strong>More</strong>. The address is <a href=\"/user-info\"><code>/user-info</code></a>.</p>\n<figure><a href=\"/img/help/en/profile.webp\" target=\"_blank\"><img src=\"/img/help/en/profile.webp\" alt=\"User profile\" loading=\"lazy\"></a></figure>\n<h2 id=\"profile-data\">Profile data</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Field</th><th>What it is for</th></tr></thead><tbody><tr><td>First name, surname, display name</td><td>Shown in reviews, decisions and the audit log. Use a person's name, not &quot;admin&quot;.</td></tr><tr><td>E-mail</td><td>The application finds your services and reviews by it. It must match the e-mail in the role of the service.</td></tr><tr><td>Language</td><td>Czech or English. Help opens in the same language.</td></tr><tr><td>Department, phone</td><td>Contact details.</td></tr><tr><td>Avatar colour</td><td>Appearance only.</td></tr></tbody></table></div>\n<p>Switch the light and dark theme with the sun or moon icon in the top right corner.</p>\n<h2 id=\"changing-the-password\">Changing the password</h2>\n<p>Only users with a local account change the password in the profile. The change ends all your other sessions. Users who sign in with a company account (SSO) change it in the company system.</p>\n<h2 id=\"roles-and-permissions\">Roles and permissions</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Role</th><th>What it allows</th></tr></thead><tbody><tr><td>viewer</td><td>Read the catalogue, relations, readiness, reviews and decisions.</td></tr><tr><td>editor</td><td>Also create and edit services, relations, reviews and decisions, import, and see Capabilities and C3.</td></tr><tr><td>admin</td><td>Everything, including users, groups, reference data and approving exceptions.</td></tr></tbody></table></div>\n<p>A group can narrow the access. Then you do not see some data or cannot edit it:</p>\n<ul><li>A hidden value is shown as a dash. It does not mean that the data is missing.</li><li>You cannot filter or sort by hidden data.</li><li>Saving a change of data that you may not edit ends with an error that names the field.</li></ul>\n<p>The role at a service (for example owner) says who is responsible. It does not give you the right to edit the service.</p>\n<h2 id=\"ai-assistant-mcp\">AI assistant (MCP)</h2>\n<p>You can connect the application to an AI assistant that supports the MCP protocol. The assistant can search the catalogue, explain what blocks a service or prepare a change. An administrator turns the feature on. When it is off, the profile has no section &quot;Access for AI assistants&quot;.</p>\n<figure><a href=\"/img/help/en/mcp.webp\" target=\"_blank\"><img src=\"/img/help/en/mcp.webp\" alt=\"Tokens for AI assistants\" loading=\"lazy\"></a></figure>\n<ol><li>Enter the name of the token and its validity in the profile.</li><li>Tick <strong>Allow changes</strong> only if the assistant should also write. Editors and administrators see this option.</li><li>Copy the token. It is not shown again.</li><li>In the assistant set the server address from the profile and the header <code>Authorization: Bearer &lt;token&gt;</code>.</li></ol>\n<p>For Claude Code:</p>\n<pre><code>claude mcp add --transport http s3c https://your-address/api/v1/mcp --header &quot;Authorization: Bearer s3c_mcp_...&quot;</code></pre>\n<div class=\"tableScroll\"><table><thead><tr><th>The assistant can</th><th>The assistant cannot</th></tr></thead><tbody><tr><td>search and read services, impacts, readiness, reviews, decisions, portfolios and capability coverage</td><td>delete, import, change users or settings</td></tr><tr><td>with changes allowed: create a draft, edit and publish a service, set the owner, add a relation, create a review, record a decision</td><td>approve a readiness exception</td></tr></tbody></table></div>\n<blockquote>The assistant sees and may do exactly what you may. What it reads goes to the provider of its model. Use only an assistant that may process your data, and let it show you every change first.</blockquote>\n<p>Revoke a token in the profile. It also stops working when it expires, when the account is disabled and when an administrator resets the password.</p>\n<h2 id=\"my-services\">My services</h2>\n<p>The list at the bottom of the profile holds the services you own.</p>\n<h2 id=\"troubleshooting\">Troubleshooting</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Problem</th><th>What to check</th></tr></thead><tbody><tr><td>I do not see my review</td><td>The e-mail in the profile must match the person the review is assigned to.</td></tr><tr><td>Part of the menu is missing</td><td>It needs a higher role, or the module is off.</td></tr><tr><td>I cannot change the password</td><td>The account comes from the company sign-in.</td></tr><tr><td>The application signed me out</td><td>An administrator changed the password, or you changed it on another device.</td></tr></tbody></table></div>"
+ },
+ {
+  "key": "10-analysis",
+  "name": "10 Analysis",
+  "title": "Graphs, impact and gaps",
+  "sections": [
+   {
+    "id": "where-to-go",
+    "title": "Where to go"
+   },
+   {
+    "id": "relationship-graph",
+    "title": "Relationship graph"
+   },
+   {
+    "id": "impact-of-a-change",
+    "title": "Impact of a change"
+   },
+   {
+    "id": "what-is-wrong-with-a-service",
+    "title": "What is wrong with a service"
+   },
+   {
+    "id": "common-mistakes",
+    "title": "Common mistakes"
+   }
+  ],
+  "html": "<h1 id=\"graphs-impact-and-gaps\">Graphs, impact and gaps</h1>\n<p>Analysis answers three questions: what a change of a service affects, where capabilities are not covered and why a service is not ready.</p>\n<h2 id=\"where-to-go\">Where to go</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Question</th><th>Page</th></tr></thead><tbody><tr><td>How are services related?</td><td>Services → Relationship graph (<a href=\"/services/graph\"><code>/services/graph</code></a>)</td></tr><tr><td>What does a change of one service affect?</td><td>service page → Relationships, or <code>/services/{id}/graph</code></td></tr><tr><td>Which capability has no service?</td><td>Capabilities, view gaps (<a href=\"/capabilities?view=gaps\"><code>/capabilities?view=gaps</code></a>)</td></tr><tr><td>Where do services overlap?</td><td><a href=\"/capabilities?view=overlaps\"><code>/capabilities?view=overlaps</code></a></td></tr><tr><td>Why can a service not be published?</td><td>Governance → Readiness (<a href=\"/operations/readiness\"><code>/operations/readiness</code></a>)</td></tr></tbody></table></div>\n<h2 id=\"relationship-graph\">Relationship graph</h2>\n<figure><a href=\"/img/help/en/graph.webp\" target=\"_blank\"><img src=\"/img/help/en/graph.webp\" alt=\"Relationship graph\" loading=\"lazy\"></a></figure>\n<p>Filter by name, portfolio and state. Arrange the graph by dependencies or by portfolio, and choose how many steps from the selected service are highlighted. Click a service to select it, double-click to open its page. You can drag nodes; for editors the position is saved for everyone.</p>\n<p>A thick line is a mandatory relation, a transparent one is not verified. The legend explains the colours.</p>\n<h2 id=\"impact-of-a-change\">Impact of a change</h2>\n<p>Before you change or retire a service:</p>\n<ol><li>Open the service page and the tab <strong>Relationships</strong>. Look mainly at what depends on it.</li><li>Check which relations are mandatory and which are not verified. Confirm those with the owner first.</li><li>Look at the second and third step in the graph.</li><li>Find the owner and state of every affected service.</li><li>Record the result in Governance → Decisions.</li></ol>\n<p>The application does not allow you to delete a service that others depend on. The full list of impacts is also in the API, <code>GET /api/v1/services/{id}/impact</code>, and available to an AI assistant.</p>\n<h2 id=\"what-is-wrong-with-a-service\">What is wrong with a service</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Signal</th><th>Usual cause</th><th>Fix</th></tr></thead><tbody><tr><td>Blocked</td><td>No owner, SLA, offering or C3 capability.</td><td>The link at the failed rule on the service page.</td></tr><tr><td>Review overdue</td><td>The reviewer did not respond or is not assigned.</td><td>Decide, defer with a reason or assign someone else.</td></tr><tr><td>A retiring service has dependants</td><td>Others still use it.</td><td>Plan a replacement and record the decision.</td></tr><tr><td>The graph is empty</td><td>The service has no relations.</td><td>Add them in the editor.</td></tr><tr><td>Many unverified relations</td><td>They come from an import.</td><td>Confirm them or delete those that are not true.</td></tr></tbody></table></div>\n<h2 id=\"common-mistakes\">Common mistakes</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Mistake</th><th>Correct approach</th></tr></thead><tbody><tr><td>The closest node is taken as the most important.</td><td>The type of relation, whether it is mandatory and the state of the service decide.</td></tr><tr><td>The graph is taken as complete.</td><td>It shows only recorded relations.</td></tr><tr><td>A gap is closed by a formal mapping.</td><td>Map only a service that really provides the capability.</td></tr></tbody></table></div>"
+ },
+ {
+  "key": "11-api",
+  "name": "11 API",
+  "title": "API parameters and integration scenarios",
+  "sections": [
+   {
+    "id": "general-api-rules",
+    "title": "General API rules"
+   },
+   {
+    "id": "api-groups",
+    "title": "API groups"
+   },
+   {
+    "id": "integration-scenarios",
+    "title": "Integration scenarios"
+   },
+   {
+    "id": "common-integration-mistakes",
+    "title": "Common integration mistakes"
+   },
+   {
+    "id": "mcp-server-for-ai-assistants",
+    "title": "MCP server for AI assistants"
+   },
+   {
+    "id": "group-restrictions",
+    "title": "Group restrictions"
+   },
+   {
+    "id": "concurrent-changes",
+    "title": "Concurrent changes"
+   }
+  ],
+  "html": "<h1 id=\"api-parameters-and-integration-scenarios\">API parameters and integration scenarios</h1>\n<p>The API lets other tools read catalogue, service, C3, governance and import context. It should be used with RBAC, authenticated sessions and clear ownership of integrations.</p>\n<h2 id=\"general-api-rules\">General API rules</h2>\n<p>Use versioned endpoints, authenticated request links, least-privilege roles, stable query parameters and safe error handling. Retired endpoints should return explicit 410 responses until their compatibility window expires.</p>\n<h2 id=\"api-groups\">API groups</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Group</th><th>Purpose</th></tr></thead><tbody><tr><td>Auth and session</td><td>Login, refresh, current user and preferences.</td></tr><tr><td>Services</td><td>Catalogue list, service detail, editor data, relations and offerings.</td></tr><tr><td>C3 and capabilities</td><td>Taxonomy, capability coverage, maps and C3 entity families.</td></tr><tr><td>Graph and impact</td><td>Graph nodes, edges and impact analysis.</td></tr><tr><td>Governance and readiness</td><td>Review queues, decisions, exceptions and readiness diagnostics.</td></tr><tr><td>Import, export and search</td><td>Upload, dry-run, import execution, exports and global search.</td></tr><tr><td>Admin and reference</td><td>Users, groups, reference data, installation and logs.</td></tr></tbody></table></div>\n<h2 id=\"integration-scenarios\">Integration scenarios</h2>\n<ul><li><strong>ITSM portal:</strong> Reads requestable service offerings and links users to the correct request channel.</li><li><strong>EA repository:</strong> Exchanges capability and architecture evidence without replacing the modelling tool.</li><li><strong>Reporting dashboard:</strong> Reads readiness, owner load, portfolio and decision metrics.</li><li><strong>Import pipeline:</strong> Pushes validated service or C3 evidence through dry-run and controlled execution.</li></ul>\n<h2 id=\"common-integration-mistakes\">Common integration mistakes</h2>\n<p>Do not hard-code retired endpoints, bypass RBAC, parse user-facing labels as identifiers or ignore pagination. For write integrations, always test dry-run and audit output before enabling production execution.</p>\n<h2 id=\"mcp-server-for-ai-assistants\">MCP server for AI assistants</h2>\n<p><code>POST /api/v1/mcp</code> speaks the MCP protocol (Streamable HTTP, stateless) with the header <code>Authorization: Bearer s3c_mcp_...</code>. It works only with <code>MCP_ENABLED=true</code>, otherwise it returns 404. The token is not valid for the rest of the API. The tools are listed in <code>docs/mcp.md</code>.</p>\n<h2 id=\"group-restrictions\">Group restrictions</h2>\n<p>Responses respect group permissions. A hidden value is <code>null</code> or an empty list. A request for a hidden area, a filter or sort by hidden data and a write of a field that is not allowed return 403; for a write with the names in <code>fields</code>. <code>GET /api/v1/auth/me</code> returns the current restrictions in <code>access</code>, where <code>null</code> means no restriction.</p>\n<h2 id=\"concurrent-changes\">Concurrent changes</h2>\n<p>Send the <code>updated_at</code> that you read as <code>expected_updated_at</code> in <code>PUT /api/v1/services/{id}</code>. If someone changed the service meanwhile, the API returns 412 and saves nothing.</p>"
+ },
+ {
+  "key": "12-abbrevations",
+  "name": "12 Abbreviations",
+  "title": "Glossary of abbreviations, terms and statuses",
+  "sections": [
+   {
+    "id": "application-terms",
+    "title": "Application terms"
+   },
+   {
+    "id": "itil-and-itsm",
+    "title": "ITIL and ITSM"
+   },
+   {
+    "id": "togaf-ea-and-archimate",
+    "title": "TOGAF, EA and ArchiMate"
+   },
+   {
+    "id": "workflow-statuses",
+    "title": "Workflow statuses"
+   },
+   {
+    "id": "how-to-use-the-glossary",
+    "title": "How to use the glossary"
+   }
+  ],
+  "html": "<h1 id=\"glossary-of-abbreviations-terms-and-statuses\">Glossary of abbreviations, terms and statuses</h1>\n<p>This chapter explains frequent terms used in S3C Manager, ITIL, TOGAF, C3, FMN, APIs and workflow states. It helps managers, administrators and architects use the same vocabulary.</p>\n<h2 id=\"application-terms\">Application terms</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td>Service</td><td>Managed catalogue item with owner, lifecycle, offering, support and governance context.</td></tr><tr><td>Offering evidence</td><td>Consumer-facing proof of what can be requested or consumed.</td></tr><tr><td>Readiness</td><td>Set of checks showing whether a service is ready for publication, change or operation.</td></tr><tr><td>Decision</td><td>Auditable governance record such as approve, reject, defer or exception.</td></tr><tr><td>Capability</td><td>Business or mission ability supported by services and C3 elements.</td></tr><tr><td>C3</td><td>Command, Control and Communication taxonomy context.</td></tr><tr><td>FMN spiral</td><td>Baseline grouping used for capability and C3 context.</td></tr></tbody></table></div>\n<h2 id=\"itil-and-itsm\">ITIL and ITSM</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td>SLA</td><td>Service Level Agreement.</td></tr><tr><td>OLA</td><td>Operational Level Agreement.</td></tr><tr><td>Service catalogue</td><td>Authoritative user-facing list of services.</td></tr><tr><td>Change enablement</td><td>Controlled process for evaluating and approving changes.</td></tr><tr><td>Continual improvement</td><td>Ongoing cycle of reviewing and improving services.</td></tr></tbody></table></div>\n<h2 id=\"togaf-ea-and-archimate\">TOGAF, EA and ArchiMate</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td>EA</td><td>Enterprise Architecture.</td></tr><tr><td>Capability map</td><td>Structured map of organizational or mission capabilities.</td></tr><tr><td>Application component</td><td>Architecture element representing an application.</td></tr><tr><td>Data object</td><td>Architecture element representing data used or produced by services.</td></tr></tbody></table></div>\n<h2 id=\"workflow-statuses\">Workflow statuses</h2>\n<div class=\"tableScroll\"><table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td>Draft</td><td>Service is being prepared and is not ready for normal consumption.</td></tr><tr><td>Active</td><td>Service is published or operational.</td></tr><tr><td>Retiring</td><td>Service is being phased out.</td></tr><tr><td>Retired</td><td>Service is no longer active.</td></tr><tr><td>Approved</td><td>Reviewer accepted the decision scope.</td></tr><tr><td>Deferred</td><td>Decision is postponed.</td></tr><tr><td>Exception</td><td>Known gap or risk is accepted under documented conditions.</td></tr></tbody></table></div>\n<h2 id=\"how-to-use-the-glossary\">How to use the glossary</h2>\n<p>When a cockpit badge or field name is unclear, open the glossary first, then continue to the chapter for that application area. This keeps users aligned on the same meaning before they change data or record a decision.</p>"
+ }
+]

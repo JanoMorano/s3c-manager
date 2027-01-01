@@ -54,6 +54,7 @@ async function mockAuthenticatedReadyApp(page: import('@playwright/test').Page, 
         contentType: 'application/json',
         body: JSON.stringify({
           status: 'READY',
+          app_version: '1.5.0',
           modules: [
             { code: 'SERVICE_CATALOGUE_CORE', enabled: true, ui_visible: true, api_enabled: true },
             { code: 'C3_TAXONOMY', enabled: true, ui_visible: true, api_enabled: true },
@@ -171,7 +172,7 @@ test('help button lives above version and opens Czech Help manual', async ({ pag
 
   await sidebar.getByRole('link', { name: 'Nápověda', exact: true }).click({ force: true });
   await expect(page).toHaveURL(/\/help-cs$/);
-  await expect(page.getByRole('link', { name: /Návrat do aplikace/ })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('link', { name: /Zpět do aplikace/ })).toHaveAttribute('href', '/');
   await expect(page.getByRole('heading', { name: 'S3C Manager - uživatelský a administrátorský manuál', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /01 Instalace/ }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /08 Administrace/ }).first()).toBeVisible();
@@ -201,30 +202,28 @@ test('legacy /help route redirects by locale to the in-app Help manual', async (
 
   await expect(page).toHaveURL(/\/help-en$/);
   await expect(page.getByRole('heading', { name: 'S3C Manager - user and administrator manual', level: 1 })).toBeVisible();
-  await expect(page.locator('.chapter-kicker', { hasText: 'Help index' })).toBeVisible();
 });
 
-test('Czech Help renders the in-app manual and chapter routes', async ({ page }) => {
-  await mockAuthenticatedReadyApp(page, 'cs');
+for (const [locale, heading, next] of [
+  ['cs', 'Instalace, prvotní wizard a provozní předpoklady', '02 Podstata aplikace'],
+  ['en', 'Installation, first-run wizard and operational prerequisites', '02 Application purpose'],
+] as const) {
+  test(`help chapters, images and older .html addresses work in ${locale}`, async ({ page }) => {
+    await mockAuthenticatedReadyApp(page, locale);
 
-  await page.goto('/help-cs/01-install.html');
+    await page.goto(`/help-${locale}/01-install.html`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+    await expect(page.getByRole('link', { name: next }).first()).toHaveAttribute('href', `/help-${locale}/02-welcome`);
 
-  await expect(page).toHaveURL(/\/help-cs\/01-install\.html$/);
-  await expect(page.getByRole('heading', { name: 'Instalační wizard: 12 obrazovek' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /02 Podstata aplikace/ }).first()).toHaveAttribute('href', '/help-cs/02-welcome');
-  await expect(page.getByText('/img/help-cs/install-01-welcome.png')).toBeVisible();
-});
-
-test('English Help renders the in-app manual', async ({ page }) => {
-  await mockAuthenticatedReadyApp(page, 'en');
-
-  await page.goto('/help-en/01-install.html');
-
-  await expect(page).toHaveURL(/\/help-en\/01-install\.html$/);
-  await expect(page.getByRole('heading', { name: 'Installation' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /02 Application purpose/ }).first()).toHaveAttribute('href', '/help-en/02-welcome');
-  await expect(page.getByText('/img/help-en/01-install.png')).toBeVisible();
-});
+    await page.goto(`/help-${locale}/04-services`);
+    const images = page.locator('article img');
+    await expect(images.nth(2)).toBeAttached();
+    for (const image of await images.all()) {
+      await image.scrollIntoViewIfNeeded();
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+    }
+  });
+}
 
 test('home page no longer exposes FMN Air C2 production link', async ({ page }) => {
   await mockAuthenticatedReadyApp(page, 'cs');

@@ -22,7 +22,7 @@ middleware/node_modules/
 middleware/coverage/
 dev/
 
-logs/
+/logs/
 output/
 improvement/
 donations/

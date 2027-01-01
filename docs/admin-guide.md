@@ -121,7 +121,7 @@ main repository tree.
 
 For every release:
 
-- update both `/help-cs` and `/help-en` content when user-facing behavior changes
+- update `docs/help/cs` and `docs/help/en` when user-facing behavior changes, then run `npm run help:build` in `frontend/`
 - update `docs/user-guide.md` and this admin guide when workflows or routes change
 - add release notes with migration and smoke-test impact
 - do not document removed frontend route aliases as active compatibility paths

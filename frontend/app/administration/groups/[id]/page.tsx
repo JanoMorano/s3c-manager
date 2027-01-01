@@ -204,9 +204,7 @@ export default function GroupDetailPage() {
             className={`${styles.tabBtn} ${activeTab === tab ? styles.tabActive : ''}`}
             onClick={() => setActiveTab(tab)}
           >
-            {tab === 'info'        ? 'Info'
-            : tab === 'permissions' ? `Permissions (${checkedPerms.size})`
-            : `Members (${group.members?.length ?? 0})`}
+            {t(`access.tab.${tab}`)}{tab === 'permissions' ? ` (${checkedPerms.size})` : tab === 'members' ? ` (${group.members?.length ?? 0})` : ''}
           </button>
         ))}
       </div>

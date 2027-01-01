@@ -4,8 +4,7 @@ This directory now keeps only active product, operations, installation, API, and
 
 ## Active Documentation
 
-- `help-cs/` - Czech source manual for the in-app Help served from `/help-cs`.
-- `help-en/` - English source manual for the in-app Help served from `/help-en`.
+- `help/cs/`, `help/en/` - Source of the in-app help (Markdown). After a change run `npm run help:build` in `frontend/`; screenshots are in `frontend/public/img/help/`.
 - `admin-guide.md` - administrator operating guide.
 - `user-guide.md` - user-facing operating guide.
 - `installation.md` - installation and runtime setup.

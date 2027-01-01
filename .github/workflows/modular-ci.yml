@@ -95,6 +95,7 @@ jobs:
       - run: npm run lint:modules
       - run: npm run lint
       - run: npm run lint:i18n
+      - run: npm run lint:help
       - run: npm run lint:styles
       - run: npm test
       - run: npm run build

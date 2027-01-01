@@ -38,7 +38,10 @@ export function useNavigation(): NavigationSection[] {
   const sections: Array<{ id: string; label: string; icon: LucideIcon; visible: boolean; pages: Page[] }> = [
     {
       id: 'overview', label: 'nav.section.overview', icon: House, visible: true,
-      pages: [{ href: '/', label: 'nav.section.overview', paths: ['/cockpit/'] }],
+      pages: [
+        { href: '/', label: 'nav.page.work_queue' },
+        { href: '/cockpit/my-tasks', label: 'nav.page.my_tasks', visible: managementVisible },
+      ],
     },
     {
       id: 'services', label: 'nav.section.services', icon: BriefcaseBusiness, visible: serviceCatalogueVisible,

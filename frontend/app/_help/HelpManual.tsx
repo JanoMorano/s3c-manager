@@ -1,83 +1,56 @@
-'use client';
+import Link from 'next/link';
+import { HELP_PAGES, helpPageHref, type HelpLocale, type HelpPage } from './helpContent';
+import styles from './help.module.css';
 
-import { createElement, useState, type ReactNode } from 'react';
-import type { HelpNode } from './types';
+const TEXT = {
+  cs: { back: 'Zpět do aplikace', title: 'Nápověda', chapters: 'Kapitoly nápovědy', sections: 'V této kapitole', previous: 'Předchozí', next: 'Další' },
+  en: { back: 'Back to application', title: 'Help', chapters: 'Help chapters', sections: 'In this chapter', previous: 'Previous', next: 'Next' },
+};
 
-const VOID_TAGS = new Set(['br', 'hr', 'img', 'input', 'meta', 'link']);
-
-interface Props {
-  nodes: HelpNode[];
-}
-
-function reactPropsFromAttrs(
-  attrs: Record<string, string> | undefined,
-  toggleSidebar: () => void,
-  sidebarOpen: boolean,
-) {
-  const props: Record<string, unknown> = {};
-
-  for (const [name, value] of Object.entries(attrs ?? {})) {
-    if (name === 'class') {
-      props.className = value;
-      continue;
-    }
-    if (name === 'for') {
-      props.htmlFor = value;
-      continue;
-    }
-    if (name === 'colspan') {
-      props.colSpan = Number(value);
-      continue;
-    }
-    if (name === 'rowspan') {
-      props.rowSpan = Number(value);
-      continue;
-    }
-    props[name] = value;
-  }
-
-  if (attrs?.id === 'sidebar' && typeof props.className === 'string') {
-    props.className = sidebarOpen ? `${props.className} open` : props.className;
-  }
-  if (attrs?.class?.split(/\s+/).includes('hamburger')) {
-    props.onClick = toggleSidebar;
-  }
-
-  return props;
-}
-
-function renderNode(
-  node: HelpNode,
-  key: string,
-  toggleSidebar: () => void,
-  sidebarOpen: boolean,
-): ReactNode {
-  if (typeof node.text === 'string') return node.text;
-  if (!node.tag) return null;
-
-  const props = {
-    ...reactPropsFromAttrs(node.attrs, toggleSidebar, sidebarOpen),
-    key,
-  };
-
-  if (VOID_TAGS.has(node.tag)) {
-    return createElement(node.tag, props);
-  }
-
-  return createElement(
-    node.tag,
-    props,
-    node.children?.map((child, index) => renderNode(child, `${key}-${index}`, toggleSidebar, sidebarOpen)),
+/** Help has its own language, given by the address, and its own layout without the application menu. */
+export default function HelpManual({ locale, page }: { locale: HelpLocale; page: HelpPage }) {
+  const text = TEXT[locale];
+  const pages = HELP_PAGES[locale];
+  const index = pages.indexOf(page);
+  const neighbours = [[text.previous, pages[index - 1]], [text.next, pages[index + 1]]] as const;
+  const chapters = (
+    <ul>
+      {pages.map((item) => (
+        <li key={item.key}>
+          <Link href={helpPageHref(locale, item.key)} prefetch={false} aria-current={item === page ? 'page' : undefined}>{item.name}</Link>
+        </li>
+      ))}
+    </ul>
   );
-}
-
-export default function HelpManual({ nodes }: Props) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const toggleSidebar = () => setSidebarOpen((open) => !open);
 
   return (
-    <div className="helpManual" data-i18n-skip="true">
-      {nodes.map((node, index) => renderNode(node, String(index), toggleSidebar, sidebarOpen))}
+    <div className={styles.help} data-i18n-skip="true" lang={locale}>
+      <header className={styles.header}>
+        <Link href="/" prefetch={false} className={styles.back}><span aria-hidden="true">← </span>{text.back}</Link>
+        <span className={styles.brand}>S3C Manager · {text.title}</span>
+      </header>
+      <div className={styles.layout}>
+        <nav className={styles.chapters} aria-label={text.chapters}>{chapters}</nav>
+        <main className={styles.content}>
+          <details className={styles.chaptersMobile}>
+            <summary>{page.name}</summary>
+            {chapters}
+          </details>
+          {/* Built from the Markdown in docs/help; the build escapes HTML. */}
+          <article dangerouslySetInnerHTML={{ __html: page.html }} />
+          <nav className={styles.neighbours}>
+            {neighbours.map(([label, item]) => item && (
+              <Link key={item.key} href={helpPageHref(locale, item.key)} prefetch={false}><small>{label}</small>{item.name}</Link>
+            ))}
+          </nav>
+        </main>
+        {page.sections.length > 2 && (
+          <nav className={styles.sections} aria-label={text.sections}>
+            <strong>{text.sections}</strong>
+            <ul>{page.sections.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ul>
+          </nav>
+        )}
+      </div>
     </div>
   );
 }

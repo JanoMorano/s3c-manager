@@ -1702,5 +1702,21 @@
   "access.resource.modification_date": "Datum změny",
   "access.resource.revised": "Kdo revidoval",
   "access.resource.notes": "Popis a poznámky",
-  "overview.restricted": "Vaše skupina nemá přístup k připravenosti ani k revizím služeb."
+  "overview.restricted": "Vaše skupina nemá přístup k připravenosti ani k revizím služeb.",
+  "nav.page.work_queue": "Pracovní fronta",
+  "nav.page.my_tasks": "Moje úkoly",
+  "audit_log.title": "Záznamy změn",
+  "audit_log.lead": "Kdo co změnil a kdy. Záznamy nejde upravit ani smazat z aplikace.",
+  "audit_log.load_failed": "Záznamy se nepodařilo načíst.",
+  "audit_log.show": "Zobrazit",
+  "audit_log.before": "Před",
+  "audit_log.after": "Po",
+  "audit_log.column.time": "Čas",
+  "audit_log.column.user": "Uživatel",
+  "audit_log.column.action": "Akce",
+  "audit_log.column.record": "Záznam",
+  "audit_log.column.detail": "Změna",
+  "access.tab.info": "Základní údaje",
+  "access.tab.permissions": "Oprávnění",
+  "access.tab.members": "Členové"
 }

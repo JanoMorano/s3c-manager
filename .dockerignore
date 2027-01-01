@@ -24,7 +24,7 @@ backups/
 .turbo/
 *.bak
 output/
-logs/
+/logs/
 docs/superpowers
 testdata/
 dev/
