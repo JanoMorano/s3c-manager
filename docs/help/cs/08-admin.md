@@ -128,8 +128,10 @@ Použijte ho jen za proxy, která hlavičky od klienta zahazuje. Jinak by se kdo
 Zapnete je proměnnou `MCP_ENABLED=true` a restartem. Uživatelé si pak v profilu vytvářejí vlastní tokeny, viz [09 Uživatel](09-user.md).
 
 - Token má práva svého vlastníka včetně omezení ze skupin.
-- Vytvoření i zrušení tokenu je v záznamech změn.
-- Obnovení hesla uživatele zruší i jeho tokeny, zablokování účtu je vyřadí.
+- Vytvoření i zrušení tokenu je v záznamech změn. Změny přes asistenta tam mají číslo tokenu.
+- Platné tokeny všech uživatelů jsou na konci stránky **Uživatelé**, kde je můžete zrušit.
+- Změna nebo obnovení hesla zruší i tokeny uživatele, zablokování účtu je vyřadí.
+- Token uživatele z AD přestane platit po 30 dnech bez přihlášení (`MCP_SSO_MAX_IDLE_DAYS`).
 - Data, která asistent přečte, odcházejí k provozovateli jeho modelu. Pro neveřejná data povolte jen asistenta s modelem ve vlastní síti.
 
 ## Reference data

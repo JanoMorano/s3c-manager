@@ -15,20 +15,20 @@
 #   INSTALL_SETUP_TOKEN (new installations; the install wizard asks for it)
 #
 # Optional:
-#   SC_APP_TAG          — Docker image tag to deploy  (default: 1.5.0-amd64)
+#   SC_APP_TAG          — Docker image tag to deploy  (default: 1.5.1-amd64)
 #   APP_PORT            — host port for the web UI    (default: 8080)
 # ══════════════════════════════════════════════════════════════════════════════
 
 services:
   app:
-    image: sc-app:${SC_APP_TAG:-1.5.0-amd64}
+    image: sc-app:${SC_APP_TAG:-1.5.1-amd64}
     container_name: sc-app
     restart: unless-stopped
     ports:
       - "${APP_PORT:-8080}:3000"
     environment:
       NODE_ENV: production
-      APP_VERSION: ${APP_VERSION:-1.5.0}
+      APP_VERSION: ${APP_VERSION:-1.5.1}
       DATABASE_URL: ${DATABASE_URL:-}
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -61,6 +61,8 @@ services:
       AUTH_SSO_ENABLED: ${AUTH_SSO_ENABLED:-false}
       AUTH_LOCAL_LOGIN: ${AUTH_LOCAL_LOGIN:-all}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-auto}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
+      MCP_SSO_MAX_IDLE_DAYS: ${MCP_SSO_MAX_IDLE_DAYS:-30}
       AUTH_RATE_LIMIT_IP_MAX: ${AUTH_RATE_LIMIT_IP_MAX:-20}
       AUTH_RATE_LIMIT_ACCOUNT_MAX: ${AUTH_RATE_LIMIT_ACCOUNT_MAX:-10}
       AUTH_SSO_ALLOWED_DOMAINS: ${AUTH_SSO_ALLOWED_DOMAINS:-}
@@ -111,7 +113,7 @@ services:
       retries: 3
       start_period: 60s
     labels:
-      com.service-catalogue.version: "${SC_APP_TAG:-1.5.0-amd64}"
+      com.service-catalogue.version: "${SC_APP_TAG:-1.5.1-amd64}"
       com.service-catalogue.component: "app"
 
   postgres:

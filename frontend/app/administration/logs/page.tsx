@@ -17,6 +17,7 @@ interface AuditEntry {
   changed_fields: string | string[] | null;
   performed_by: string | null;
   client_ip: string | null;
+  user_agent: string | null;
   performed_at: string;
 }
 
@@ -29,6 +30,11 @@ function asText(value: unknown) {
   } catch {
     return value;
   }
+}
+
+/** Token id when the change came through the MCP endpoint. */
+function mcpToken(entry: AuditEntry) {
+  return /^mcp\/(\d+)$/.exec(entry.user_agent ?? '')?.[1];
 }
 
 /** Audit trail of the whole application, read only. */
@@ -61,7 +67,7 @@ export default function AuditLogPage() {
                 {data.items.map((entry) => (
                   <tr key={entry.id}>
                     <td className={styles.nowrap}>{new Date(entry.performed_at).toLocaleString(locale === 'cs' ? 'cs-CZ' : 'en-GB')}</td>
-                    <td>{entry.performed_by ?? '—'}{entry.client_ip && <small>{entry.client_ip}</small>}</td>
+                    <td>{entry.performed_by ?? '—'}{entry.client_ip && <small>{entry.client_ip}</small>}{mcpToken(entry) && <small>{t('audit_log.via_mcp', { id: mcpToken(entry)! })}</small>}</td>
                     <td className={styles.nowrap}>{entry.action}</td>
                     <td>{entry.record_label ?? entry.record_id ?? '—'}<small>{entry.table_name}</small></td>
                     <td>

@@ -259,6 +259,8 @@ describe('MCP', () => {
             const result = await callTool(token, name, args);
             assert.ok(!result.isError, `${name}: ${result.text}`);
         }
+        const origins = await app.query("SELECT DISTINCT user_agent FROM platform.audit_log WHERE record_label LIKE 'IT-MCP-1%'");
+        assert.ok(origins.length === 1 && /^mcp\/\d+$/.test(origins[0].user_agent), JSON.stringify(origins));
         const audit = await app.query("SELECT count(*)::int AS n FROM platform.audit_log WHERE record_label = 'IT-MCP-1' AND performed_by = 'root.admin'");
         assert.ok(audit[0].n >= 2, JSON.stringify(audit));
     });
@@ -280,5 +282,34 @@ describe('MCP', () => {
         assert.ok(list.status === 401 || list.body.result.tools.every((tool) => tool.annotations.readOnlyHint));
         ok(await admin.call('PUT', `/admin/users/${userId}`, { is_active: false }));
         assert.equal((await rpc(write.token, 'tools/list')).status, 401);
+    });
+
+    test('tokens end with a password change, by an administrator and without a directory sign-in', async () => {
+        const user = await member('it.mcptokens', 'editor', []);
+        const first = await newToken(user);
+        assert.equal((await rpc(first.token, 'tools/list')).status, 200);
+        ok(await user.call('POST', '/auth/change-password', { current_password: 'Password-123', new_password: 'Password-456' }));
+        assert.equal((await rpc(first.token, 'tools/list')).status, 401);
+
+        const second = await newToken(user);
+        assert.equal((await user.call('GET', '/admin/access-tokens')).status, 403);
+        assert.equal((await user.call('DELETE', `/admin/access-tokens/${second.item.id}`)).status, 403);
+        const listed = ok(await admin.call('GET', '/admin/access-tokens')).items.filter((item) => item.username === 'it.mcptokens');
+        assert.deepEqual(listed.map((item) => item.id), [second.item.id]);
+        assert.ok(!JSON.stringify(listed).includes('token_hash'));
+        ok(await admin.call('DELETE', `/admin/access-tokens/${second.item.id}`));
+        assert.equal((await rpc(second.token, 'tools/list')).status, 401);
+
+        const third = await newToken(user);
+        await app.query("UPDATE platform.users SET auth_provider = 'ad', last_sso_login_at = CURRENT_TIMESTAMP - INTERVAL '31 days' WHERE username = 'it.mcptokens'");
+        assert.equal((await rpc(third.token, 'tools/list')).status, 401);
+        await app.query("UPDATE platform.users SET last_sso_login_at = CURRENT_TIMESTAMP WHERE username = 'it.mcptokens'");
+        assert.equal((await rpc(third.token, 'tools/list')).status, 200);
+    });
+
+    test('a client cannot claim the MCP origin', async () => {
+        ok(await admin.call('PATCH', '/auth/me', { display_name: 'Origin test' }, { 'user-agent': 'mcp/1' }));
+        const [row] = await app.query("SELECT user_agent FROM platform.audit_log WHERE table_name = 'Users' AND performed_by = 'root.admin' ORDER BY id DESC LIMIT 1");
+        assert.equal(row.user_agent, 'client mcp/1');
     });
 });

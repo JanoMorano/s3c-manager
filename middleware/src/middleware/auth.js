@@ -82,6 +82,7 @@ async function requireAuth(req, res, next) {
             return res.status(401).json({ error: tReq(req, 'auth.errors.invalid_token') });
         }
         req.user = normalizeAuthenticatedUser(user);
+        if (payload.via) req.via = payload.via;
         if (!user.is_active) return res.status(403).json({ error: tReq(req, 'auth.errors.account_deactivated') });
 
         if (user.must_change_password && user.auth_provider !== 'ad' && !isPasswordChangePath(req)) {

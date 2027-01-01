@@ -7,6 +7,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import useSWR, { mutate as globalMutate } from 'swr';
 import { apiFetch, authHeaders } from '@/features/services/api/services.api';
 import type { AppRole } from '@/features/auth/roles';
+import AccessTokens from './AccessTokens';
 import styles from './users.module.css';
 
 const USERS_ENDPOINT = '/api/v1/admin/users';
@@ -574,6 +575,8 @@ export default function AdministrationUsersPage() {
         )}
       </section>
       </div>
+
+      <AccessTokens />
     </div>
   )
 }

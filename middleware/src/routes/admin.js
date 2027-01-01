@@ -21,7 +21,7 @@ const { checkPassword } = require('../utils/password-policy');
 const { parseIntFilter } = require('../utils/query-filters');
 const { revokeAllSessions } = require('../services/session.service');
 const { isLastActiveAdmin, hasGroupMapping } = require('../services/sso.service');
-const { revokeAll: revokeAllTokens } = require('../services/access-token.service');
+const accessTokens = require('../services/access-token.service');
 const { renameMember } = require('../db/groups.repo');
 const { tReq } = require('../utils/i18n');
 const { getConfigValues, upsertConfigValue, invalidateConfigValues } = require('../utils/platform-config');
@@ -331,6 +331,30 @@ router.get('/logs', canAdmin, async (req, res, next) => {
     }
 });
 
+// Available also when MCP is off, so that old tokens can be removed before it is turned on.
+router.get('/access-tokens', canAdmin, async (req, res, next) => {
+    try {
+        res.json({ items: await accessTokens.listAll() });
+    } catch (err) {
+        next(err);
+    }
+});
+
+router.delete('/access-tokens/:id', canAdmin, async (req, res, next) => {
+    try {
+        const id = parseIntFilter(req.params.id, { min: 1, max: 2147483647 });
+        const revoked = id && await accessTokens.revokeAny(id);
+        if (!revoked) return res.status(404).json({ error: 'Token nenalezen.' });
+        await log({
+            tableName: 'AccessToken', recordId: revoked.id, recordLabel: `${revoked.username}: ${revoked.name}`, action: 'DELETE',
+            performedBy: req.user?.username || 'system',
+        });
+        res.json({ ok: true });
+    } catch (err) {
+        next(err);
+    }
+});
+
 router.get('/users', canAdmin, async (req, res, next) => {
     try {
         const result = await getPlatformPool().query(`${USER_RESPONSE_SELECT} ORDER BY username ASC`);
@@ -618,7 +642,7 @@ router.put('/users/:id', canAdmin, async (req, res, next) => {
         // A reset password, another sign-in method or a disabled account ends open sessions.
         if (password || !isActive || authProvider !== (existingUser.auth_provider ?? 'local')) {
             await revokeAllSessions(id);
-            await revokeAllTokens(id);
+            await accessTokens.revokeAll(id);
         }
         await auditUserChange({ action: 'UPDATE', previousRow: existingUser, currentRow: updatedUser, req });
         res.json(buildUserResponse(updatedUser));

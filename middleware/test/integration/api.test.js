@@ -72,6 +72,23 @@ describe('sessions', () => {
         assert.deepEqual(statuses.slice(10), [429, 429]);
     });
 
+    test('a user cannot sign governance records as somebody else', async () => {
+        await createUser('it.signer');
+        const user = app.session();
+        await user.login('it.signer', 'Password-123');
+        assert.equal((await user.call('PATCH', '/auth/me', { email: 'root@example.test' })).status, 409);
+        assert.equal((await user.call('PATCH', '/auth/me', { email: 'board@example.test', display_name: 'Root Admin' })).status, 200);
+        const review = await user.call('POST', '/governance/reviews', { service_id: 'DEMO-DAP-003', review_type: 'it_signature' });
+        assert.equal(review.body.item.requested_by, 'it.signer');
+        const decision = await user.call('POST', '/governance/decisions', {
+            service_id: 'DEMO-DAP-003', decision_type: 'other', decision: 'rejected', rationale: 'signature test',
+        });
+        assert.equal(decision.body.item.decided_by, 'it.signer');
+        const log = (await admin.call('GET', '/admin/logs?limit=20')).body.items;
+        assert.ok(log.some((entry) => entry.table_name === 'GovernanceDecision' && entry.performed_by === 'it.signer'));
+        assert.ok(log.some((entry) => entry.table_name === 'Users' && entry.performed_by === 'it.signer'));
+    });
+
     test('a forced password change applies to one user only', async () => {
         await admin.call('POST', '/admin/users', { username: 'it.first', role: 'editor', password: 'Password-123', must_change_password: true });
         const user = app.session();

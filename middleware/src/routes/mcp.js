@@ -16,7 +16,7 @@ const config = require('../config');
 const logger = require('../utils/logger');
 const audit = require('../db/audit.repo');
 const tokens = require('../services/access-token.service');
-const { generateTokens } = require('../services/session.service');
+const { generateAccessToken } = require('../services/session.service');
 const { requireAuth } = require('../middleware/auth');
 const { ROLE_LEVELS } = require('../middleware/rbac');
 const { parseIntFilter, parseTextFilter } = require('../utils/query-filters');
@@ -113,7 +113,7 @@ function describeError(status, body) {
 
 /** REST client acting as the token owner, over the loopback interface. */
 function createApiClient(req) {
-    const access = generateTokens(req.mcpAccount).access;
+    const access = generateAccessToken(req.mcpAccount, { via: `mcp/${req.mcpAccount.token_id}` });
     const call = async (method, url, { query, body } = {}) => {
         const target = new URL(`http://127.0.0.1:${req.socket.localPort}/api/v1${url}`);
         for (const [key, value] of Object.entries(query ?? {})) {
@@ -123,7 +123,6 @@ function createApiClient(req) {
             method,
             headers: {
                 authorization: `Bearer ${access}`,
-                'user-agent': `mcp/${req.mcpAccount.token_id}`,
                 'x-forwarded-for': String(req.ip ?? ''),
                 'accept-language': String(req.headers['accept-language'] ?? 'en'),
                 ...(body ? { 'content-type': 'application/json' } : {}),
@@ -143,7 +142,7 @@ function createApiClient(req) {
 }
 
 function createServer(req) {
-    const server = new McpServer({ name: 's3c-manager', title: 'S3C Manager', version: process.env.APP_VERSION || '1.5.0' }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: 's3c-manager', title: 'S3C Manager', version: process.env.APP_VERSION || '1.5.1' }, { instructions: INSTRUCTIONS });
     const api = createApiClient(req);
     const write = req.mcpAccount.can_write && canWrite(req.mcpAccount);
     for (const tool of TOOLS) {

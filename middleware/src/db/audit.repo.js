@@ -1,8 +1,10 @@
 'use strict';
 
 const { getPlatformPool, getPool } = require('./pool');
+const { getRequestOrigin } = require('../utils/request-context');
 
 async function log({ tableName, recordId, recordLabel, action, oldValues, newValues, changedFields, performedBy, clientIp, userAgent }) {
+    const origin = getRequestOrigin();
     const recIdInt = (typeof recordId === 'number' && Number.isInteger(recordId)) ? recordId : 0;
     await getPlatformPool().query(`
         INSERT INTO platform.audit_log
@@ -18,8 +20,8 @@ async function log({ tableName, recordId, recordLabel, action, oldValues, newVal
         newValues ? JSON.stringify(newValues) : null,
         changedFields ? JSON.stringify(changedFields) : null,
         performedBy || 'system',
-        clientIp || null,
-        userAgent || null,
+        origin.clientIp || clientIp || null,
+        origin.userAgent || userAgent || null,
     ]);
 }
 
@@ -45,13 +47,14 @@ async function addChangelog(serviceId, changeType, summary, detail, performedBy)
         IMPORT: 'JSON_IMPORT',
         RESTORE: 'RESTORE',
     };
+    const origin = getRequestOrigin();
     const rawAction = changeType ? changeType.toUpperCase() : 'UPDATE';
     const actionType = ACTION_MAP[rawAction] || rawAction;
     const payload = detail ? JSON.stringify({ summary, detail }) : (summary || null);
 
     await getPlatformPool().query(`
-        INSERT INTO platform.audit_log (table_name, record_id, record_label, action, performed_by, new_values)
-        VALUES ($1, $2, $3, $4, $5, $6)
+        INSERT INTO platform.audit_log (table_name, record_id, record_label, action, performed_by, new_values, client_ip, user_agent)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
     `, [
         'ServiceCatalog',
         0,
@@ -59,6 +62,8 @@ async function addChangelog(serviceId, changeType, summary, detail, performedBy)
         actionType.substring(0, 20),
         performedBy || 'system',
         payload,
+        origin.clientIp || null,
+        origin.userAgent || null,
     ]);
 }
 

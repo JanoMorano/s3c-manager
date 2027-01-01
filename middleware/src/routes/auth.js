@@ -11,6 +11,8 @@ const { getConfigValues } = require('../utils/platform-config');
 const audit = require('../db/audit.repo');
 const sessions = require('../services/session.service');
 const oidc = require('../services/oidc.service');
+const { revokeAll: revokeAllTokens } = require('../services/access-token.service');
+const { peerAddress } = require('../utils/client-address');
 const sso = require('../services/sso.service');
 const { accessOf, describeAccess } = require('../services/access.service');
 const { readCookie } = require('../utils/cookies');
@@ -77,6 +79,20 @@ const accountLimiter = rateLimit({
     windowMs: config.rateLimit.auth.windowMs,
     max: config.rateLimit.auth.accountMax ?? 10,
     keyGenerator: (req) => `account:${String(req.body?.username ?? '').toLowerCase().trim().slice(0, 200)}`,
+    skipSuccessfulRequests: true,
+    message: (req) => ({ error: tReq(req, 'auth.rate_limit.login') }),
+    standardHeaders: false,
+    legacyHeaders: false,
+});
+
+/**
+ * Third limit keyed by the address of the TCP peer, which a client cannot choose.
+ * It is higher, because everybody behind a reverse proxy shares it.
+ */
+const peerLimiter = rateLimit({
+    windowMs: config.rateLimit.auth.windowMs,
+    max: config.rateLimit.auth.peerMax ?? 200,
+    keyGenerator: (req) => `peer:${peerAddress(req)}`,
     skipSuccessfulRequests: true,
     message: (req) => ({ error: tReq(req, 'auth.rate_limit.login') }),
     standardHeaders: false,
@@ -353,7 +369,7 @@ function validateTrustedProxyBoundary(req) {
  * POST /api/v1/auth/login
  * Local username/password login.
  */
-router.post('/login', loginLimiter, accountLimiter, async (req, res, next) => {
+router.post('/login', peerLimiter, loginLimiter, accountLimiter, async (req, res, next) => {
     try {
         const username = String(req.body.username ?? '').toLowerCase().trim();
         const password = String(req.body.password ?? '');
@@ -633,7 +649,17 @@ router.get('/me', requireAuth, async (req, res, next) => {
  */
 router.patch('/me', requireAuth, async (req, res, next) => {
     try {
-        const { display_name, email, given_name, surname, phone, department, avatar_color } = req.body;
+        const { display_name, given_name, surname, phone, department, avatar_color } = req.body;
+        const email = typeof req.body.email === 'string' ? req.body.email.trim() : req.body.email;
+
+        // Services and reviews are assigned by e-mail, so an address belongs to one account.
+        if (email && email.toLowerCase() !== String(req.user.email ?? '').toLowerCase()) {
+            const taken = await getPlatformPool().query(
+                'SELECT 1 FROM platform.users WHERE LOWER(email) = LOWER($1) AND id <> $2 LIMIT 1',
+                [email, req.user.id],
+            );
+            if (taken.rows.length > 0) return res.status(409).json({ error: tReq(req, 'auth.profile.email_taken') });
+        }
 
         await getPlatformPool().query(`
             UPDATE platform.users
@@ -660,6 +686,16 @@ router.patch('/me', requireAuth, async (req, res, next) => {
             } catch {
                 // migration 12 not present
             }
+        }
+
+        const before = { display_name: req.user.display_name ?? null, email: req.user.email ?? null };
+        const after = { display_name: display_name ?? before.display_name, email: email ?? before.email };
+        const changedFields = Object.keys(after).filter((key) => after[key] !== before[key]);
+        if (changedFields.length > 0) {
+            await audit.log({
+                tableName: 'Users', recordId: Number(req.user.id), recordLabel: req.user.username, action: 'UPDATE',
+                oldValues: before, newValues: after, changedFields, performedBy: req.user.username,
+            });
         }
 
         res.json({ message: tReq(req, 'auth.profile.saved') });
@@ -698,12 +734,17 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
             [req.user.id, newHash]
         );
 
-        // End every session and keep only this browser signed in.
+        // End every session and token, and keep only this browser signed in.
         await sessions.revokeAllSessions(req.user.id);
+        await revokeAllTokens(req.user.id);
         const tokens = sessions.generateTokens(req.user);
         await sessions.storeRefreshToken(req.user.id, tokens.refresh);
         setAuthCookies(req, res, { accessToken: tokens.access, refreshToken: tokens.refresh });
 
+        await audit.log({
+            tableName: 'Users', recordId: Number(req.user.id), recordLabel: req.user.username, action: 'UPDATE',
+            changedFields: ['password'], performedBy: req.user.username,
+        });
         logger.info(`Password change: ${req.user.username}`);
         res.json({ message: tReq(req, 'auth.password.success') });
     } catch (err) {

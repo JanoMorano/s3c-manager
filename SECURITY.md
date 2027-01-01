@@ -34,7 +34,7 @@ Expect a response within 5 business days.
   (`AUTH_SSO_SHARED_SECRET`)
 - JWT access token: 60 minutes, HS256
 - JWT refresh token: 7 days, hash stored in DB and revocable; accepted only for refresh
-- changing or resetting a password ends all other sessions of the user
+- changing or resetting a password ends all other sessions and MCP tokens of the user
 - browser sessions use `HttpOnly` cookies (`sc_access_token`,
   `sc_refresh_token`) with `SameSite=Lax`; `Secure` is set for HTTPS requests
   (`X-Forwarded-Proto`), or always with `AUTH_COOKIE_SECURE=true`
@@ -77,9 +77,10 @@ Expect a response within 5 business days.
   configured shared-secret header; the backend rejects missing or mismatched
   secrets before reading identity headers
 - without `INSTALL_SETUP_TOKEN` the install wizard cannot write anything
-- expose the application only through the reverse proxy
-  (`APP_BIND_ADDRESS=127.0.0.1`); otherwise clients choose their own
-  `X-Forwarded-For`
+- set `TRUSTED_PROXY_HOPS` to the number of reverse proxies in front of the
+  application (`0` = none); without it clients can choose the logged address
+  with `X-Forwarded-For` when they reach the application directly
+- behind a proxy on the same host use `APP_BIND_ADDRESS=127.0.0.1`
 - CORS origins explicitly whitelisted through `CORS_ORIGINS`
 - pages use a nonce-based CSP, the API uses Helmet.js; HSTS
   should be enforced at the HTTPS reverse-proxy boundary

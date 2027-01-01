@@ -60,7 +60,7 @@ describe('governance workflow routes', () => {
             service_id: 'SVC-IAM',
             review_type: 'publish',
             status: 'pending',
-            requested_by: 'admin@example.com',
+            requested_by: 'admin',
             assigned_to: 'owner@example.com',
         });
 
@@ -79,7 +79,7 @@ describe('governance workflow routes', () => {
             service_id: 'SVC-IAM',
             review_type: 'publish',
             status: 'pending',
-            requested_by: 'admin@example.com',
+            requested_by: 'admin',
             assigned_to: 'owner@example.com',
         }));
         expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
@@ -147,7 +147,7 @@ describe('governance workflow routes', () => {
             decision_type: 'exception',
             decision: 'deferred',
             rationale: 'Owner remediation is tracked.',
-            decided_by: 'admin@example.com',
+            decided_by: 'admin',
         });
 
         const response = await request(buildApp())
@@ -166,7 +166,7 @@ describe('governance workflow routes', () => {
             decision_type: 'exception',
             decision: 'deferred',
             rationale: 'Owner remediation is tracked.',
-            decided_by: 'admin@example.com',
+            decided_by: 'admin',
         }));
         expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
             tableName: 'GovernanceDecision',

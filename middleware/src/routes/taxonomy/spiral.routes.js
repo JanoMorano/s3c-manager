@@ -49,7 +49,7 @@ router.put('/spiral/activate/:code', requireAuth, canAdmin, async (req, res, nex
                 activated_at = CURRENT_TIMESTAMP,
                 activated_by = $2
             WHERE spiral_code = $1
-        `, [code, req.user?.email ?? req.user?.username ?? null]);
+        `, [code, req.user?.username ?? null]);
         res.json({ ok: true, activated: code });
     } catch (err) { next(err); }
 });

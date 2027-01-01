@@ -232,7 +232,7 @@ describe('readiness routes', () => {
             rule_key: 'service_has_sla',
             reason: 'Contract migration',
             expires_at: '2099-06-01T00:00:00Z',
-            approved_by: 'admin@example.com',
+            approved_by: 'admin',
         });
 
         const response = await request(buildApp())
@@ -243,7 +243,7 @@ describe('readiness routes', () => {
         expect(response.body.item.rule_key).toBe('service_has_sla');
         expect(repo.createException).toHaveBeenCalledWith('SVC-IAM', 'service_has_sla', expect.objectContaining({
             reason: 'Contract migration',
-            approved_by: 'admin@example.com',
+            approved_by: 'admin',
         }));
         expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
             tableName: 'ReadinessException',

@@ -18,7 +18,7 @@ Lightweight, self-hosted service and capability governance cockpit for organizat
 - **Security and packages:** all dependencies updated, sessions can be invalidated, audit trail visible under Administration → Logs.
 - **In-app help:** rewritten in Czech and English with current screenshots.
 
-Version 1.4.0 was not released separately; its changes are part of 1.5.0. See [V1.5 Release Notes](docs/releases/v1.5.md), [V1.4 Release Notes](docs/releases/v1.4.md) and [CHANGELOG](CHANGELOG.md).
+Version 1.4.0 was not released separately; its changes are part of 1.5.0. See [V1.5.1](docs/releases/v1.5.1.md), [V1.5 Release Notes](docs/releases/v1.5.md), [V1.4 Release Notes](docs/releases/v1.4.md) and [CHANGELOG](CHANGELOG.md).
 
 **Upgrading:** back up the database first and follow the [Upgrade Guide](docs/upgrade.md).
 
@@ -86,8 +86,8 @@ wizard can detect the current install mode.
 `./build-amd64.sh` builds `s3c-manager.v<version>.tar.gz` with the application and PostgreSQL images, `portainer-stack.yml` and `.env.qnap`:
 
 ```bash
-tar -xzf s3c-manager.v1.5.0.tar.gz
-docker load -i s3c-manager.v1.5.0.tar
+tar -xzf s3c-manager.v1.5.1.tar.gz
+docker load -i s3c-manager.v1.5.1.tar
 # set POSTGRES_PASSWORD, JWT_SECRET and INSTALL_SETUP_TOKEN in .env.qnap,
 # then deploy portainer-stack.yml with those variables
 ```
@@ -225,6 +225,7 @@ The in-app help (`/help`) has the full set in Czech and English.
 - [Single Sign-On](docs/sso.md)
 - [Group Permissions](docs/group-permissions.md)
 - [AI Assistants (MCP)](docs/mcp.md)
+- [V1.5.1 Release Notes](docs/releases/v1.5.1.md)
 - [V1.5 Release Notes](docs/releases/v1.5.md)
 - [V1.4 Release Notes](docs/releases/v1.4.md)
 - [V1.3 Release Notes](docs/releases/v1.3.md)

@@ -10,14 +10,11 @@ const {
     getReadinessSummary,
 } = require('../services/readiness');
 const { parseIntFilter, parseTextFilter } = require('../utils/query-filters');
+const { actorFrom } = require('../utils/actor');
 
 const router = express.Router();
 
 router.use(requireAuth, canView);
-
-function actorFrom(req) {
-    return req.user?.email || req.user?.username || req.user?.display_name || 'unknown';
-}
 
 router.get('/services/:id', async (req, res, next) => {
     try {

@@ -41,6 +41,7 @@ COPY shared/ /app/shared/
 COPY --from=frontend-builder /app/frontend/.next/standalone ./frontend
 COPY --from=frontend-builder /app/frontend/.next/static ./frontend/.next/static
 COPY --from=frontend-builder /app/frontend/public ./frontend/public
+COPY frontend/peer-address.mjs ./frontend/peer-address.mjs
 
 COPY backend/db/postgres /pgdb
 COPY init/init-db-postgres.sh /app/init/init-db-postgres.sh

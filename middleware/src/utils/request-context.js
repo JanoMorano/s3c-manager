@@ -1,6 +1,9 @@
 'use strict';
 
 const crypto = require('crypto');
+const { AsyncLocalStorage } = require('async_hooks');
+
+const storage = new AsyncLocalStorage();
 
 const REQUEST_ID_HEADER = 'x-request-id';
 const SAFE_REQUEST_ID = /^[A-Za-z0-9._:-]{8,128}$/;
@@ -30,7 +33,21 @@ function attachRequestContext(req, res, next) {
     const requestId = normalizeIncomingRequestId(req.headers[REQUEST_ID_HEADER]) || createRequestId();
     req.id = requestId;
     res.setHeader('X-Request-Id', requestId);
-    next();
+    storage.run({ req }, next);
+}
+
+/**
+ * Origin of the current request for the audit log. `mcp/<token id>` comes from
+ * the signed session of the MCP endpoint; a client cannot claim it by header.
+ */
+function getRequestOrigin() {
+    const req = storage.getStore()?.req;
+    if (!req) return {};
+    const agent = String(req.get?.('user-agent') ?? '').slice(0, 400);
+    return {
+        clientIp: req.ip || null,
+        userAgent: req.via || (/^mcp\//i.test(agent) ? `client ${agent}` : agent) || null,
+    };
 }
 
 function sanitizeUrlForLog(originalUrl = '') {
@@ -51,5 +68,6 @@ function sanitizeUrlForLog(originalUrl = '') {
 
 module.exports = {
     attachRequestContext,
+    getRequestOrigin,
     sanitizeUrlForLog,
 };

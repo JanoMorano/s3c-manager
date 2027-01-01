@@ -9,6 +9,25 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.1] — 2027-01-01
+
+No database changes (schema version 3.11.0).
+
+**Set `TRUSTED_PROXY_HOPS` when upgrading:** `0` when people open the application directly, `1` behind one reverse proxy. Without it the application behaves as before and writes a warning on start.
+
+**MCP tokens of AD/OIDC users** whose last sign-in is older than 30 days stop working until the user signs in again.
+
+### Security
+- **Governance records are signed with the user name.** Before, they were signed with the e-mail from the profile, which every user can change, so an editor could sign a decision as somebody else. Older records keep their original signature.
+- An e-mail address belongs to one account, and changes of a profile or a password are in the audit log.
+- Changing the password revokes the MCP tokens of the user.
+- Administrators see and revoke the MCP tokens of all users in Administration → Users. Tokens of AD/OIDC users stop working after 30 days without a sign-in (`MCP_SSO_MAX_IDLE_DAYS`).
+- The audit log shows which changes an AI assistant made, and records the address and client for every entry.
+- `TRUSTED_PROXY_HOPS` sets how many reverse proxies are in front of the application, so that a client cannot choose the address that is logged and limited. Failed sign-ins are also limited per connection address.
+
+### Fixed
+- The MCP tool `search` returned pages of the application among services.
+
 ## [1.5.0] — 2027-01-01
 
 Schema version 3.11.0 (`44_access_mcp.sql`). Back up the database before upgrading.
