@@ -16,6 +16,12 @@ const { getPlatformPool, getPool } = require('../db/pool');
 const { log } = require('../db/audit.repo');
 const { requireAuth } = require('../middleware/auth');
 const { canAdmin, canEdit } = require('../middleware/rbac');
+const config = require('../config');
+const { checkPassword } = require('../utils/password-policy');
+const { parseIntFilter } = require('../utils/query-filters');
+const { revokeAllSessions } = require('../services/session.service');
+const { isLastActiveAdmin, hasGroupMapping } = require('../services/sso.service');
+const { tReq } = require('../utils/i18n');
 const { getConfigValues, upsertConfigValue, invalidateConfigValues } = require('../utils/platform-config');
 
 router.use(requireAuth);
@@ -37,14 +43,16 @@ const AUTH_PROVIDER_LABELS = {
     ad: 'AD / SSO',
 };
 
+// Defaults come from the environment. With fixed defaults the page showed SSO as
+// disabled although AUTH_SSO_ENABLED was set, and saving it switched SSO off.
 const SSO_SETTINGS = [
-    { key: 'auth.sso.enabled', type: 'boolean', defaultValue: 'false', description: 'Enable trusted-header SSO login.' },
-    { key: 'auth.sso.header', type: 'string', defaultValue: 'x-remote-user', description: 'Trusted header carrying the authenticated AD identity.' },
-    { key: 'auth.sso.display_name_header', type: 'string', defaultValue: 'x-remote-name', description: 'Trusted header carrying the display name.' },
-    { key: 'auth.sso.email_header', type: 'string', defaultValue: 'x-remote-email', description: 'Trusted header carrying the email address.' },
-    { key: 'auth.sso.given_name_header', type: 'string', defaultValue: 'x-remote-given-name', description: 'Trusted header carrying the given name.' },
-    { key: 'auth.sso.surname_header', type: 'string', defaultValue: 'x-remote-surname', description: 'Trusted header carrying the surname.' },
-    { key: 'auth.sso.department_header', type: 'string', defaultValue: 'x-remote-department', description: 'Trusted header carrying the department.' },
+    { key: 'auth.sso.enabled', type: 'boolean', defaultValue: String(config.auth.sso.enabled), description: 'Enable trusted-header SSO login.' },
+    { key: 'auth.sso.header', type: 'string', defaultValue: config.auth.sso.header, description: 'Trusted header carrying the authenticated AD identity.' },
+    { key: 'auth.sso.display_name_header', type: 'string', defaultValue: config.auth.sso.displayNameHeader, description: 'Trusted header carrying the display name.' },
+    { key: 'auth.sso.email_header', type: 'string', defaultValue: config.auth.sso.emailHeader, description: 'Trusted header carrying the email address.' },
+    { key: 'auth.sso.given_name_header', type: 'string', defaultValue: config.auth.sso.givenNameHeader, description: 'Trusted header carrying the given name.' },
+    { key: 'auth.sso.surname_header', type: 'string', defaultValue: config.auth.sso.surnameHeader, description: 'Trusted header carrying the surname.' },
+    { key: 'auth.sso.department_header', type: 'string', defaultValue: config.auth.sso.departmentHeader, description: 'Trusted header carrying the department.' },
 ];
 
 const USER_RESPONSE_FIELDS = [
@@ -56,6 +64,7 @@ const USER_RESPONSE_FIELDS = [
     'is_active',
     'auth_provider',
     'external_principal',
+    'must_change_password',
     'last_login_at',
     'last_sso_login_at',
     'created_at',
@@ -132,6 +141,7 @@ function buildUserResponse(row) {
         auth_provider: row.auth_provider ?? 'local',
         auth_provider_label: AUTH_PROVIDER_LABELS[row.auth_provider] ?? row.auth_provider ?? 'local',
         external_principal: row.external_principal ?? null,
+        must_change_password: row.must_change_password === true,
         last_login_at: row.last_login_at ?? null,
         last_sso_login_at: row.last_sso_login_at ?? null,
         created_at: row.created_at ?? null,
@@ -281,8 +291,8 @@ router.get('/seed-status', canEdit, async (req, res, next) => {
 
 router.get('/logs', canAdmin, async (req, res, next) => {
     try {
-        const limit = Math.min(Math.max(parseInt(req.query.limit || '100', 10), 1), 500);
-        const page = Math.max(parseInt(req.query.page || '1', 10), 1);
+        const limit = parseIntFilter(req.query.limit, { fallback: 100, min: 1, max: 500 });
+        const page = parseIntFilter(req.query.page, { fallback: 1, min: 1, max: 1000000 });
         const offset = (page - 1) * limit;
 
         const [countRes, dataRes] = await Promise.all([
@@ -347,6 +357,7 @@ router.get('/web-settings', canAdmin, async (req, res, next) => {
 
 router.put('/web-settings', canAdmin, async (req, res, next) => {
     try {
+        const previous = await getConfigValues(SSO_SETTINGS.map((setting) => setting.key));
         const payload = req.body && typeof req.body === 'object' ? req.body : {};
 
         for (const setting of SSO_SETTINGS) {
@@ -363,6 +374,21 @@ router.put('/web-settings', canAdmin, async (req, res, next) => {
         invalidateConfigValues(SSO_SETTINGS.map((setting) => setting.key));
 
         const rows = await getConfigValues(SSO_SETTINGS.map((setting) => setting.key));
+        const valueOf = (source, setting) => String(source[setting.key]?.config_value ?? setting.defaultValue);
+        const changed = SSO_SETTINGS.filter((setting) => valueOf(previous, setting) !== valueOf(rows, setting));
+        if (changed.length > 0) {
+            await log({
+                tableName: 'AppConfig',
+                recordId: null,
+                recordLabel: 'web-settings',
+                action: 'CONFIG_CHANGE',
+                oldValues: Object.fromEntries(changed.map((setting) => [setting.key, valueOf(previous, setting)])),
+                newValues: Object.fromEntries(changed.map((setting) => [setting.key, valueOf(rows, setting)])),
+                changedFields: changed.map((setting) => setting.key),
+                performedBy: req.user?.username || 'system',
+                clientIp: req.ip || null,
+            });
+        }
         res.json({
             items: SSO_SETTINGS.map((setting) => ({
                 key: setting.key,
@@ -375,6 +401,32 @@ router.put('/web-settings', canAdmin, async (req, res, next) => {
     } catch (err) {
         next(err);
     }
+});
+
+/** Read-only view of the sign-in configuration set through environment variables; never returns secrets. */
+router.get('/sso-status', canAdmin, (req, res) => {
+    const { oidc, sso, localLogin } = config.auth;
+    res.json({
+        local_login: localLogin,
+        header_sso: {
+            secret_configured: Boolean(sso.sharedSecret),
+            secret_header: sso.sharedSecretHeader,
+            allowed_domains: sso.allowedDomains,
+        },
+        oidc: {
+            enabled: oidc.enabled,
+            issuer_url: oidc.issuerUrl,
+            client_id: oidc.clientId,
+            client_secret_configured: Boolean(oidc.clientSecret),
+            redirect_uri: oidc.redirectUri,
+            username_claims: oidc.usernameClaims,
+            groups_claim: oidc.groupsClaim,
+            role_groups: oidc.roleGroups,
+            roles_from_groups: hasGroupMapping(oidc),
+            auto_provision: oidc.autoProvision,
+            default_role: oidc.defaultRole || null,
+        },
+    });
 });
 
 router.post('/users', canAdmin, async (req, res, next) => {
@@ -399,9 +451,9 @@ router.post('/users', canAdmin, async (req, res, next) => {
         if (!username) return res.status(400).json({ error: 'Username je povinný.' });
         if (!role) return res.status(400).json({ error: 'Role je povinná.' });
         if (!authProvider) return res.status(400).json({ error: 'Typ přihlášení je povinný.' });
-        if (authProvider === 'local' && password.length < 8) {
-            return res.status(400).json({ error: 'Lokální účet musí mít heslo alespoň o 8 znacích.' });
-        }
+        const violation = authProvider === 'local' ? checkPassword(password) : null;
+        if (violation) return res.status(400).json({ error: tReq(req, `auth.password.errors.${violation}`) });
+        const mustChangePassword = authProvider === 'local' && normalizeBoolean(req.body.must_change_password, false);
 
         const passwordHash = authProvider === 'local' ? await bcrypt.hash(password, 12) : null;
 
@@ -417,9 +469,10 @@ router.post('/users', canAdmin, async (req, res, next) => {
                 password_hash,
                 given_name,
                 surname,
-                department
+                department,
+                must_change_password
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             RETURNING
                 id,
                 username,
@@ -429,6 +482,7 @@ router.post('/users', canAdmin, async (req, res, next) => {
                 is_active,
                 auth_provider,
                 external_principal,
+                must_change_password,
                 last_login_at,
                 last_sso_login_at,
                 created_at,
@@ -448,6 +502,7 @@ router.post('/users', canAdmin, async (req, res, next) => {
             givenName,
             surname,
             department,
+            mustChangePassword,
         ]);
 
         const createdUser = insertRes.rows[0];
@@ -492,12 +547,15 @@ router.put('/users/:id', canAdmin, async (req, res, next) => {
         if (!username) return res.status(400).json({ error: 'Username je povinný.' });
         if (!role) return res.status(400).json({ error: 'Role je povinná.' });
         if (!authProvider) return res.status(400).json({ error: 'Typ přihlášení je povinný.' });
-        if (authProvider === 'local' && !existingUser.password_hash && password.length < 8) {
-            return res.status(400).json({ error: 'Při převodu na lokální účet musíš zadat heslo alespoň o 8 znacích.' });
+        if (authProvider === 'local' && (password || !existingUser.password_hash)) {
+            const violation = checkPassword(password);
+            if (violation) return res.status(400).json({ error: tReq(req, `auth.password.errors.${violation}`) });
         }
-        if (authProvider === 'local' && password && password.length < 8) {
-            return res.status(400).json({ error: 'Nové heslo musí mít alespoň 8 znaků.' });
+        if ((role !== 'admin' || !isActive) && await isLastActiveAdmin(id)) {
+            return res.status(409).json({ error: tReq(req, 'admin.users.errors.last_admin') });
         }
+        const mustChangePassword = authProvider === 'local'
+            && normalizeBoolean(req.body.must_change_password, Boolean(existingUser.must_change_password));
 
         const passwordHash = authProvider === 'ad'
             ? null
@@ -517,6 +575,7 @@ router.put('/users/:id', canAdmin, async (req, res, next) => {
                 given_name = $10,
                 surname = $11,
                 department = $12,
+                must_change_password = $13,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = $1
             RETURNING
@@ -528,6 +587,7 @@ router.put('/users/:id', canAdmin, async (req, res, next) => {
                 is_active,
                 auth_provider,
                 external_principal,
+                must_change_password,
                 last_login_at,
                 last_sso_login_at,
                 created_at,
@@ -548,9 +608,14 @@ router.put('/users/:id', canAdmin, async (req, res, next) => {
             givenName,
             surname,
             department,
+            mustChangePassword,
         ]);
 
         const updatedUser = updateRes.rows[0];
+        // A reset password, another sign-in method or a disabled account ends open sessions.
+        if (password || !isActive || authProvider !== (existingUser.auth_provider ?? 'local')) {
+            await revokeAllSessions(id);
+        }
         await auditUserChange({ action: 'UPDATE', previousRow: existingUser, currentRow: updatedUser, req });
         res.json(buildUserResponse(updatedUser));
     } catch (err) {

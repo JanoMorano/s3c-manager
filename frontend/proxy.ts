@@ -11,6 +11,8 @@ const PROTECTED_PATH_PREFIXES = [
   '/catalogue',
   '/capabilities',
   '/c3',
+  '/cockpit',
+  '/dashboard',
   '/import',
   '/management',
   '/operations',
@@ -102,6 +104,38 @@ function loginRedirect(request: NextRequest, normalizedPath: string) {
   return response;
 }
 
+/**
+ * Scripts run only with the nonce of this response. Styles stay inline because
+ * React Flow positions nodes with style attributes.
+ */
+function contentSecurityPolicy(nonce: string) {
+  const development = process.env.NODE_ENV === 'development';
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self'${development ? ' ws:' : ''}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+/** Continues with a CSP; Next.js reads the nonce from the request header. */
+function nextWithCsp(request: NextRequest) {
+  const nonce = btoa(crypto.randomUUID());
+  const policy = contentSecurityPolicy(nonce);
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('content-security-policy', policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set('content-security-policy', policy);
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const normalizedPath = normalizeLegacyC3Path(request.nextUrl.pathname);
   if (normalizedPath !== request.nextUrl.pathname) {
@@ -121,25 +155,10 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return nextWithCsp(request);
 }
 
 export const config = {
-  matcher: [
-    '/',
-    '/admin/:path*',
-    '/administration/:path*',
-    '/catalogue/:path*',
-    '/capabilities/:path*',
-    '/c3/:path*',
-    '/c3-dashboard',
-    '/import/:path*',
-    '/management/:path*',
-    '/operations/:path*',
-    '/portfolio/:path*',
-    '/search',
-    '/spirals/:path*',
-    '/services/:path*',
-    '/user-info',
-  ],
+  // Every page; the API and static files have their own headers.
+  matcher: ['/((?!api/|_next/|health$|img/|favicon|.*\\.(?:png|svg|ico|css|js|map|txt)$).*)'],
 };

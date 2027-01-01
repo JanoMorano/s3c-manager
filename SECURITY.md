@@ -26,16 +26,18 @@ Expect a response within 5 business days.
 
 ### Authentication
 
-- local login: bcrypt with 12 rounds, rate limit 20 attempts / 15 minutes
-- SSO: trusted headers from a reverse proxy (`x-remote-user`) plus a shared
-  proxy-boundary secret (`AUTH_SSO_TRUSTED_PROXY_SHARED_SECRET`) carried in
-  `AUTH_SSO_TRUSTED_PROXY_HEADER` (default `x-sso-proxy-secret`) before trusted
-  identity headers are accepted
+- local login: bcrypt with 12 rounds; 20 attempts per address and 10 failures per
+  account in 15 minutes
+- OpenID Connect: authorization code with PKCE, `state` and `nonce`; see
+  [docs/sso.md](docs/sso.md)
+- header SSO: identity headers are accepted only with the shared secret of the proxy
+  (`AUTH_SSO_SHARED_SECRET`)
 - JWT access token: 60 minutes, HS256
-- JWT refresh token: 7 days, hash stored in DB and revocable
+- JWT refresh token: 7 days, hash stored in DB and revocable; accepted only for refresh
+- changing or resetting a password ends all other sessions of the user
 - browser sessions use `HttpOnly` cookies (`sc_access_token`,
-  `sc_refresh_token`) with `SameSite=Lax`; `Secure` is enabled automatically in
-  production
+  `sc_refresh_token`) with `SameSite=Lax`; `Secure` is set for HTTPS requests
+  (`X-Forwarded-Proto`), or always with `AUTH_COOKIE_SECURE=true`
 - login and refresh responses still return token fields for compatibility, but
   browser session continuity relies on the cookies
 - failed login attempts are written to `platform.audit_log`
@@ -44,9 +46,8 @@ Expect a response within 5 business days.
 
 - RBAC: `viewer` (read), `editor` (mutations), `admin` (administration)
 - protected endpoints use `requireAuth` plus RBAC checks
-- install endpoints are state-dependent: `/api/v1/install/status` stays public,
-  while pre-READY mutating install routes can be locked behind
-  `INSTALL_SETUP_TOKEN`
+- install endpoints are state-dependent: `/api/v1/install/status` stays public;
+  every write before READY needs `INSTALL_SETUP_TOKEN`
 
 ### Secrets Management
 
@@ -75,11 +76,12 @@ Expect a response within 5 business days.
 - trusted-header SSO must be allowed only through a proxy that injects the
   configured shared-secret header; the backend rejects missing or mismatched
   secrets before reading identity headers
-- if `INSTALL_SETUP_TOKEN` is not configured, pre-READY bootstrap write routes
-  stay reachable without that extra shared secret; that mode is intended only
-  for isolated or local installs
+- without `INSTALL_SETUP_TOKEN` the install wizard cannot write anything
+- expose the application only through the reverse proxy
+  (`APP_BIND_ADDRESS=127.0.0.1`); otherwise clients choose their own
+  `X-Forwarded-For`
 - CORS origins explicitly whitelisted through `CORS_ORIGINS`
-- Helmet.js middleware provides CSP and related browser hardening headers; HSTS
+- pages use a nonce-based CSP, the API uses Helmet.js; HSTS
   should be enforced at the HTTPS reverse-proxy boundary
 
 ### Backup and Recovery

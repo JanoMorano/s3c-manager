@@ -112,6 +112,53 @@ $$;
 
 
 --
+-- Name: fn_service_completeness(bigint); Type: FUNCTION; Schema: data; Owner: -
+--
+
+CREATE FUNCTION data.fn_service_completeness(p_service_id bigint) RETURNS integer
+    LANGUAGE sql STABLE
+    AS $$
+    SELECT (
+          CASE WHEN length(btrim(COALESCE(sc.title, ''))) > 2 THEN 10 ELSE 0 END
+        + CASE WHEN btrim(COALESCE(sc.service_type_code, '')) IN ('CF','ES','SS','CFS','MS','AS') THEN 5 ELSE 0 END
+        + CASE WHEN length(btrim(COALESCE(sc.description, ''))) > 10 THEN 10 ELSE 0 END
+        + CASE WHEN btrim(COALESCE(sc.service_id, '')) <> '' THEN 5 ELSE 0 END
+        + CASE WHEN btrim(COALESCE(sc.unit_of_measure, '')) <> '' THEN 5 ELSE 0 END
+        + CASE WHEN EXISTS (
+              SELECT 1 FROM data.service_flavour sf
+              WHERE sf.service_id = sc.id AND sf.is_deleted = FALSE AND sf.price_value IS NOT NULL
+          ) THEN 5 ELSE 0 END
+        + CASE WHEN EXISTS (
+              SELECT 1 FROM data.service_sla sla
+              WHERE sla.id = data.fn_service_primary_sla_id(sc.id)
+                AND sla.availability_pct IS NOT NULL AND sla.delivery_days IS NOT NULL
+          ) THEN 15 ELSE 0 END
+        + CASE WHEN EXISTS (SELECT 1 FROM data.service_available_on sao WHERE sao.service_id = sc.id) THEN 5 ELSE 0 END
+        + CASE WHEN EXISTS (
+              SELECT 1 FROM data.service_portfolio sp
+              WHERE sp.id = sc.portfolio_id AND btrim(COALESCE(sp.portfolio_code, '')) <> ''
+          ) THEN 5 ELSE 0 END
+        + CASE WHEN EXISTS (
+              SELECT 1 FROM data.service_role_assignment sra
+              WHERE sra.service_id = sc.id AND sra.role_code = 'service_owner'
+                AND sra.valid_to IS NULL AND btrim(COALESCE(sra.display_name, '')) <> ''
+          ) THEN 5 ELSE 0 END
+        + CASE WHEN EXISTS (
+              SELECT 1 FROM data.service_c3_mapping scm
+              WHERE scm.service_id = sc.id AND scm.is_primary = TRUE AND scm.c3_uuid IS NOT NULL
+          ) THEN 10 ELSE 0 END
+        + CASE WHEN EXISTS (
+              SELECT 1 FROM data.service_flavour sf
+              WHERE sf.service_id = sc.id AND sf.is_deleted = FALSE
+          ) THEN 10 ELSE 0 END
+        + CASE WHEN btrim(COALESCE(sc.short_description, '')) <> '' THEN 5 ELSE 0 END
+    )::integer
+    FROM data.service_catalog sc
+    WHERE sc.id = p_service_id;
+$$;
+
+
+--
 -- Name: fn_service_primary_sla_id(bigint); Type: FUNCTION; Schema: data; Owner: -
 --
 
@@ -438,6 +485,35 @@ EXCEPTION WHEN OTHERS THEN
     FROM retention_job_audit r
     WHERE r.id = v_job_id;
     RETURN;
+END;
+$$;
+
+
+--
+-- Name: trg_refresh_service_completeness(); Type: FUNCTION; Schema: data; Owner: -
+--
+
+CREATE FUNCTION data.trg_refresh_service_completeness() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    target_ids BIGINT[];
+BEGIN
+    IF TG_TABLE_NAME = 'service_catalog' THEN
+        target_ids := ARRAY[NEW.id];
+    ELSIF TG_OP = 'DELETE' THEN
+        target_ids := ARRAY[OLD.service_id];
+    ELSIF TG_OP = 'UPDATE' THEN
+        target_ids := ARRAY[NEW.service_id, OLD.service_id];
+    ELSE
+        target_ids := ARRAY[NEW.service_id];
+    END IF;
+
+    UPDATE data.service_catalog sc
+    SET completeness_score = data.fn_service_completeness(sc.id)
+    WHERE sc.id = ANY(target_ids)
+      AND sc.completeness_score IS DISTINCT FROM data.fn_service_completeness(sc.id);
+    RETURN NULL;
 END;
 $$;
 
@@ -4484,7 +4560,7 @@ CREATE TABLE platform.audit_log (
     performed_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     client_ip character varying(50),
     user_agent character varying(500),
-    CONSTRAINT audit_log_action_check CHECK (((action)::text = ANY ((ARRAY['INSERT'::character varying, 'UPDATE'::character varying, 'DELETE'::character varying, 'SOFT_DELETE'::character varying, 'RESTORE'::character varying, 'SP_IMPORT'::character varying, 'JSON_IMPORT'::character varying, 'SCORE_RECALC'::character varying, 'AUTH_FAILURE'::character varying])::text[])))
+    CONSTRAINT audit_log_action_check CHECK (((action)::text = ANY ((ARRAY['INSERT'::character varying, 'UPDATE'::character varying, 'DELETE'::character varying, 'SOFT_DELETE'::character varying, 'RESTORE'::character varying, 'SP_IMPORT'::character varying, 'JSON_IMPORT'::character varying, 'SCORE_RECALC'::character varying, 'AUTH_FAILURE'::character varying, 'AUTH_SUCCESS'::character varying, 'IMPORT'::character varying, 'EXPORT_CSV'::character varying, 'CONFIG_CHANGE'::character varying])::text[])))
 );
 
 
@@ -4837,6 +4913,10 @@ CREATE TABLE platform.users (
     last_login_ip character varying(50),
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    must_change_password boolean DEFAULT false NOT NULL,
+    sessions_invalid_before timestamp with time zone,
+    oidc_issuer character varying(500),
+    oidc_subject character varying(255),
     CONSTRAINT chk_users_preferred_lang CHECK ((((preferred_lang)::text = ANY ((ARRAY['cs'::character varying, 'en'::character varying])::text[])) OR (preferred_lang IS NULL))),
     CONSTRAINT users_auth_provider_check CHECK (((auth_provider)::text = ANY ((ARRAY['local'::character varying, 'ad'::character varying])::text[]))),
     CONSTRAINT users_role_check CHECK (((role)::text = ANY ((ARRAY['viewer'::character varying, 'editor'::character varying, 'admin'::character varying])::text[])))
@@ -4988,11 +5068,11 @@ ALTER TABLE ONLY data.ref_portfolio_group_alias ALTER COLUMN id SET DEFAULT next
 --
 
 COPY data.audit_retention_policy (policy_key, target_table, retention_days, archive_after_days, is_active, updated_at) FROM stdin;
-taxonomy_mapping_audit	data.taxonomy_mapping_audit	365	90	t	2000-01-01 00:00:00+00
-graph_layout_audit	data.graph_layout_audit	365	90	t	2000-01-01 00:00:00+00
-import_batch	data.import_batch	365	90	t	2000-01-01 00:00:00+00
-import_row	data.import_row	180	60	t	2000-01-01 00:00:00+00
-import_issue	data.import_issue	365	90	t	2000-01-01 00:00:00+00
+taxonomy_mapping_audit	data.taxonomy_mapping_audit	365	90	t	2000-01-01 01:00:00+01
+graph_layout_audit	data.graph_layout_audit	365	90	t	2000-01-01 01:00:00+01
+import_batch	data.import_batch	365	90	t	2000-01-01 01:00:00+01
+import_row	data.import_row	180	60	t	2000-01-01 01:00:00+01
+import_issue	data.import_issue	365	90	t	2000-01-01 01:00:00+01
 \.
 
 
@@ -5209,14 +5289,14 @@ COPY data.readiness_exception (id, service_id, rule_key, reason, expires_at, app
 --
 
 COPY data.readiness_rule (rule_key, title, description, severity, enabled, blocking, applies_to_lifecycle_stage, created_at, updated_at, title_text, why_text, howto_text, evidence_hint) FROM stdin;
-service_has_owner	Service has owner	A service needs an active owner assignment before it can be governed or published.	P0	t	t	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Service has owner	A service needs an active owner assignment before it can be governed or published.	Assign an accountable service owner in the ownership section.	service_role_assignment.role_code=service_owner
-service_has_offering	Service has offering or pricing evidence	A service needs at least one structured offering, active legacy flavour, pricing note, or pricing evidence.	P0	t	t	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Service has offering or pricing evidence	A service needs at least one structured offering, active legacy flavour, pricing note, or pricing evidence.	Create at least one active offering or available flavour.	service_offering or active service_flavour
-service_has_lifecycle_stage	Service has lifecycle state	A canonical lifecycle state is required for readiness and review queues.	P1	t	t	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Service has lifecycle state	A canonical lifecycle state is required for readiness and review queues.	Set the service lifecycle stage and review whether the workflow state is correct.	service_catalog.lifecycle_stage_code
-service_has_primary_capability_mapping	Service has primary capability mapping	A primary C3 or capability mapping is required for capability coverage governance.	P1	t	t	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Service has primary capability mapping	A primary C3 or capability mapping is required for capability coverage governance.	Map exactly one primary C3 capability to the service.	service_c3_mapping.is_primary=true
-service_has_sla	Service has SLA	Availability, restoration, delivery target, or SLA record is required.	P1	t	t	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Service has SLA	Availability, restoration, delivery target, or SLA record is required.	Add SLA commitments or an explicit support model exception.	service_catalog SLA fields or service_sla records
-service_has_dependency_classification	Service has dependency classification	Dependencies should be classified so change and readiness impact can be assessed.	P2	f	f	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Service has dependency classification	Dependencies should be classified so change and readiness impact can be assessed.	Classify dependencies and mark mandatory or operationally critical relationships.	service_relation dependency kinds
-service_has_review_date	Service has review date	Review due date keeps ownership and readiness decisions current.	P2	f	f	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Service has review date	Review due date keeps ownership and readiness decisions current.	Set the next review date or governance owner.	review_due_at or next_review_due_at
-requestable_service_has_pricing	Requestable service has pricing	Requestable services should have pricing, cost note, or an explicit exception.	P2	f	f	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00	Requestable service has pricing	Requestable services should have pricing, cost note, or an explicit exception.	Add a price, rate note or approved pricing exception.	service_flavour.price_value or pricing note
+service_has_owner	Service has owner	A service needs an active owner assignment before it can be governed or published.	P0	t	t	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Service has owner	A service needs an active owner assignment before it can be governed or published.	Assign an accountable service owner in the ownership section.	service_role_assignment.role_code=service_owner
+service_has_offering	Service has offering or pricing evidence	A service needs at least one structured offering, active legacy flavour, pricing note, or pricing evidence.	P0	t	t	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Service has offering or pricing evidence	A service needs at least one structured offering, active legacy flavour, pricing note, or pricing evidence.	Create at least one active offering or available flavour.	service_offering or active service_flavour
+service_has_lifecycle_stage	Service has lifecycle state	A canonical lifecycle state is required for readiness and review queues.	P1	t	t	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Service has lifecycle state	A canonical lifecycle state is required for readiness and review queues.	Set the service lifecycle stage and review whether the workflow state is correct.	service_catalog.lifecycle_stage_code
+service_has_primary_capability_mapping	Service has primary capability mapping	A primary C3 or capability mapping is required for capability coverage governance.	P1	t	t	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Service has primary capability mapping	A primary C3 or capability mapping is required for capability coverage governance.	Map exactly one primary C3 capability to the service.	service_c3_mapping.is_primary=true
+service_has_sla	Service has SLA	Availability, restoration, delivery target, or SLA record is required.	P1	t	t	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Service has SLA	Availability, restoration, delivery target, or SLA record is required.	Add SLA commitments or an explicit support model exception.	service_catalog SLA fields or service_sla records
+service_has_dependency_classification	Service has dependency classification	Dependencies should be classified so change and readiness impact can be assessed.	P2	f	f	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Service has dependency classification	Dependencies should be classified so change and readiness impact can be assessed.	Classify dependencies and mark mandatory or operationally critical relationships.	service_relation dependency kinds
+service_has_review_date	Service has review date	Review due date keeps ownership and readiness decisions current.	P2	f	f	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Service has review date	Review due date keeps ownership and readiness decisions current.	Set the next review date or governance owner.	review_due_at or next_review_due_at
+requestable_service_has_pricing	Requestable service has pricing	Requestable services should have pricing, cost note, or an explicit exception.	P2	f	f	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01	Requestable service has pricing	Requestable services should have pricing, cost note, or an explicit exception.	Add a price, rate note or approved pricing exception.	service_flavour.price_value or pricing note
 \.
 
 
@@ -5325,29 +5405,29 @@ Training Services	Training Services	20	t
 --
 
 COPY data.ref_portfolio_group_alias (id, alias_key, portfolio_group_code, source_kind, is_active, created_at, updated_at) FROM stdin;
-1	application service	Application Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-2	application services	Application Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-3	infrastructure service	Infrastructure Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-4	infrastructure services	Infrastructure Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-5	platform service	Platform Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-6	platform services	Platform Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-7	platform service s	Platform Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-8	security service	Security Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-9	security services	Security Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-10	network service	Network Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-11	network services	Network Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-12	workplace service	Workplace Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-13	workplace services	Workplace Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-14	subject matter expertise service	Subject Matter Expertise Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-15	subject matter expertise services	Subject Matter Expertise Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-16	training service	Training Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-17	training services	Training Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-18	logistic service	Logistic Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-19	logistic services	Logistic Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-20	other service	Other Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-21	other services	Other Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-22	digital workplace service	Digital Workplace Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-23	digital workplace services	Digital Workplace Services	seed	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
+1	application service	Application Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+2	application services	Application Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+3	infrastructure service	Infrastructure Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+4	infrastructure services	Infrastructure Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+5	platform service	Platform Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+6	platform services	Platform Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+7	platform service s	Platform Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+8	security service	Security Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+9	security services	Security Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+10	network service	Network Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+11	network services	Network Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+12	workplace service	Workplace Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+13	workplace services	Workplace Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+14	subject matter expertise service	Subject Matter Expertise Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+15	subject matter expertise services	Subject Matter Expertise Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+16	training service	Training Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+17	training services	Training Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+18	logistic service	Logistic Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+19	logistic services	Logistic Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+20	other service	Other Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+21	other services	Other Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+22	digital workplace service	Digital Workplace Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+23	digital workplace services	Digital Workplace Services	seed	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
 \.
 
 
@@ -5469,10 +5549,10 @@ AS	Advisory Service	\N
 --
 
 COPY data.ref_spiral_baseline (id, spiral_code, spiral_label, is_active, notes, activated_at, activated_by, created_at) FROM stdin;
-2	Spiral_4	Spiral 4	f	Historical FMN spiral baseline; inactive until explicitly enabled.	\N	\N	2000-01-01 00:00:00+00
-3	Spiral_5	Spiral 5	f	FMN Spiral 5 baseline used by Air C2 PDF parity work.	\N	\N	2000-01-01 00:00:00+00
-4	Spiral_7	Spiral 7	f	Future/imported FMN spiral baseline.	\N	\N	2000-01-01 00:00:00+00
-1	Spiral_6	Spiral 6 (current baseline)	t	Current active baseline for existing C3 seed data.	2000-01-01 00:00:00+00	\N	2000-01-01 00:00:00+00
+2	Spiral_4	Spiral 4	f	Historical FMN spiral baseline; inactive until explicitly enabled.	\N	\N	2000-01-01 01:00:00+01
+3	Spiral_5	Spiral 5	f	FMN Spiral 5 baseline used by Air C2 PDF parity work.	\N	\N	2000-01-01 01:00:00+01
+4	Spiral_7	Spiral 7	f	Future/imported FMN spiral baseline.	\N	\N	2000-01-01 01:00:00+01
+1	Spiral_6	Spiral 6 (current baseline)	t	Current active baseline for existing C3 seed data.	2000-01-01 01:00:00+01	\N	2000-01-01 01:00:00+01
 \.
 
 
@@ -5572,17 +5652,17 @@ COPY data.service_operational_link (id, service_id, offering_id, link_type, titl
 --
 
 COPY data.service_portfolio (id, portfolio_code, title, description, status_code, owner_group_id, created_at, updated_at) FROM stdin;
-1	Workplace Services	Workplace Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-2	Application Services	Application Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-3	Infrastructure Services	Infrastructure Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-4	Platform Services	Platform Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-5	Security Services	Security Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-6	Network Services	Network Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-7	Logistic Services	Logistic Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-8	Other Services	Other Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-9	Digital Workplace Services	Digital Workplace Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-10	Subject Matter Expertise Services	Subject Matter Expertise Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-11	Training Services	Training Services	\N	active	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
+1	Workplace Services	Workplace Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+2	Application Services	Application Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+3	Infrastructure Services	Infrastructure Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+4	Platform Services	Platform Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+5	Security Services	Security Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+6	Network Services	Network Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+7	Logistic Services	Logistic Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+8	Other Services	Other Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+9	Digital Workplace Services	Digital Workplace Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+10	Subject Matter Expertise Services	Subject Matter Expertise Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+11	Training Services	Training Services	\N	active	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
 \.
 
 
@@ -5655,25 +5735,25 @@ COPY data.taxonomy_mapping_audit_archive (archived_at, retention_job_audit_id, i
 --
 
 COPY platform.app_config (id, config_key, config_value, config_type, description, is_sensitive, updated_at, updated_by) FROM stdin;
-1	catalog.model.version	v2.1-graph-pricing-sla-taxonomy	string	Canonical model version	f	2000-01-01 00:00:00+00	\N
-2	import.parser.version	1	number	Current CSV import parser version	f	2000-01-01 00:00:00+00	\N
-3	import.store_raw_fields	true	boolean	Store raw source fields for audit and re-parse	f	2000-01-01 00:00:00+00	\N
-4	graph.default_relation_confidence	1.0	number	Default confidence for explicit relations	f	2000-01-01 00:00:00+00	\N
-5	app.version	1.2	string	Application version	f	2000-01-01 00:00:00+00	\N
-6	app.default_lang	cs	string	Default UI language (cs / en)	f	2000-01-01 00:00:00+00	\N
-7	app.default_theme	dark	string	Default UI theme (dark / light)	f	2000-01-01 00:00:00+00	\N
-8	auth.jwt_expiry_minutes	60	number	Access token lifetime in minutes	f	2000-01-01 00:00:00+00	\N
-9	auth.refresh_expiry_days	7	number	Refresh token lifetime in days	f	2000-01-01 00:00:00+00	\N
-10	auth.sso.enabled	false	boolean	Enable trusted-header SSO login.	f	2000-01-01 00:00:00+00	\N
-11	auth.sso.header	x-remote-user	string	Trusted header carrying the authenticated AD identity.	f	2000-01-01 00:00:00+00	\N
-12	auth.sso.display_name_header	x-remote-name	string	Trusted header carrying the display name.	f	2000-01-01 00:00:00+00	\N
-13	auth.sso.email_header	x-remote-email	string	Trusted header carrying the email address.	f	2000-01-01 00:00:00+00	\N
-14	auth.sso.given_name_header	x-remote-given-name	string	Trusted header carrying the given name.	f	2000-01-01 00:00:00+00	\N
-15	auth.sso.surname_header	x-remote-surname	string	Trusted header carrying the surname.	f	2000-01-01 00:00:00+00	\N
-16	auth.sso.department_header	x-remote-department	string	Trusted header carrying the department.	f	2000-01-01 00:00:00+00	\N
-17	c3.sync_enabled	false	boolean	Enable automatic C3 Taxonomy synchronization	f	2000-01-01 00:00:00+00	\N
-18	c3.sync_interval_hours	24	number	C3 synchronization interval in hours	f	2000-01-01 00:00:00+00	\N
-19	cache.dashboard_ttl_sec	300	number	Dashboard statistics cache TTL in seconds	f	2000-01-01 00:00:00+00	\N
+1	catalog.model.version	v2.1-graph-pricing-sla-taxonomy	string	Canonical model version	f	2000-01-01 01:00:00+01	\N
+2	import.parser.version	1	number	Current CSV import parser version	f	2000-01-01 01:00:00+01	\N
+3	import.store_raw_fields	true	boolean	Store raw source fields for audit and re-parse	f	2000-01-01 01:00:00+01	\N
+4	graph.default_relation_confidence	1.0	number	Default confidence for explicit relations	f	2000-01-01 01:00:00+01	\N
+5	app.version	1.2	string	Application version	f	2000-01-01 01:00:00+01	\N
+6	app.default_lang	cs	string	Default UI language (cs / en)	f	2000-01-01 01:00:00+01	\N
+7	app.default_theme	dark	string	Default UI theme (dark / light)	f	2000-01-01 01:00:00+01	\N
+8	auth.jwt_expiry_minutes	60	number	Access token lifetime in minutes	f	2000-01-01 01:00:00+01	\N
+9	auth.refresh_expiry_days	7	number	Refresh token lifetime in days	f	2000-01-01 01:00:00+01	\N
+10	auth.sso.enabled	false	boolean	Enable trusted-header SSO login.	f	2000-01-01 01:00:00+01	\N
+11	auth.sso.header	x-remote-user	string	Trusted header carrying the authenticated AD identity.	f	2000-01-01 01:00:00+01	\N
+12	auth.sso.display_name_header	x-remote-name	string	Trusted header carrying the display name.	f	2000-01-01 01:00:00+01	\N
+13	auth.sso.email_header	x-remote-email	string	Trusted header carrying the email address.	f	2000-01-01 01:00:00+01	\N
+14	auth.sso.given_name_header	x-remote-given-name	string	Trusted header carrying the given name.	f	2000-01-01 01:00:00+01	\N
+15	auth.sso.surname_header	x-remote-surname	string	Trusted header carrying the surname.	f	2000-01-01 01:00:00+01	\N
+16	auth.sso.department_header	x-remote-department	string	Trusted header carrying the department.	f	2000-01-01 01:00:00+01	\N
+17	c3.sync_enabled	false	boolean	Enable automatic C3 Taxonomy synchronization	f	2000-01-01 01:00:00+01	\N
+18	c3.sync_interval_hours	24	number	C3 synchronization interval in hours	f	2000-01-01 01:00:00+01	\N
+19	cache.dashboard_ttl_sec	300	number	Dashboard statistics cache TTL in seconds	f	2000-01-01 01:00:00+01	\N
 \.
 
 
@@ -5682,7 +5762,7 @@ COPY platform.app_config (id, config_key, config_value, config_type, description
 --
 
 COPY platform.app_group (id, group_code, group_name, description, is_active, created_at, updated_at) FROM stdin;
-1	administrators	Administrators	Full access to all columns and ref data	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
+1	administrators	Administrators	Full access to all columns and ref data	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
 \.
 
 
@@ -5715,27 +5795,27 @@ COPY platform.audit_log (id, table_name, record_id, record_label, action, old_va
 --
 
 COPY platform.canonical_route_metadata (id, route_key, feature_area, canonical_path, legacy_paths_json, route_kind, export_endpoint, is_active, created_at, updated_at) FROM stdin;
-1	c3.list	c3	/c3/list	["/admin/c3"]	page	/api/v1/export/taxonomy	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-2	c3.dashboard	c3	/c3/dashboard	["/admin/c3/dashboard"]	page	/api/v1/export/taxonomy	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-3	c3.capability_map	c3	/c3/capability-map	["/c3-dashboard"]	page	/api/v1/export/capability-map-hierarchy	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-4	c3.detail	c3	/c3/{uuid}	["/admin/c3/{uuid}"]	page	/api/v1/export/capability-map-hierarchy	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-5	c3.graph	c3	/c3/graph	["/admin/c3/graph"]	page	/api/v1/export/c3-relationships	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-6	services.list	service	/services/list	["/"]	page	\N	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-7	services.dashboard	service	/services/dashboard	\N	page	\N	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-8	services.graph	service	/services/graph	\N	page	/api/v1/export/graph-overview	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-9	pricing.ui	pricing	/services/{id}/edit#flavours	\N	page	/api/v1/export/pricing	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-10	sla.ui	sla	/services/{id}/edit#sla	\N	page	/api/v1/export/sla	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-11	export.taxonomy	export	/api/v1/export/taxonomy	\N	api	/api/v1/export/taxonomy	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-12	export.graph	export	/api/v1/export/graph-overview	\N	api	/api/v1/export/graph-overview	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-13	export.pricing	export	/api/v1/export/pricing	\N	api	/api/v1/export/pricing	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-14	export.sla	export	/api/v1/export/sla	\N	api	/api/v1/export/sla	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-15	export.bundle	export	/api/v1/export/bundle	\N	api	/api/v1/export/bundle	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-16	export.manifest	export	/api/v1/export/manifest	\N	api	/api/v1/export/manifest	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-17	export.c3_relationships	export	/api/v1/export/c3-relationships	\N	api	/api/v1/export/c3-relationships	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-18	export.capability_map	export	/api/v1/export/capability-map-hierarchy	\N	api	/api/v1/export/capability-map-hierarchy	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-19	import.review	import	/import	\N	page	/api/v1/export/bundle	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-20	import.admin_review	import	/admin/import	\N	page	/api/v1/export/bundle	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
-21	import.upload	import	/import/upload	\N	page	/api/v1/export/bundle	t	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
+1	c3.list	c3	/c3/list	["/admin/c3"]	page	/api/v1/export/taxonomy	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+2	c3.dashboard	c3	/c3/dashboard	["/admin/c3/dashboard"]	page	/api/v1/export/taxonomy	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+3	c3.capability_map	c3	/c3/capability-map	["/c3-dashboard"]	page	/api/v1/export/capability-map-hierarchy	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+4	c3.detail	c3	/c3/{uuid}	["/admin/c3/{uuid}"]	page	/api/v1/export/capability-map-hierarchy	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+5	c3.graph	c3	/c3/graph	["/admin/c3/graph"]	page	/api/v1/export/c3-relationships	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+6	services.list	service	/services/list	["/"]	page	\N	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+7	services.dashboard	service	/services/dashboard	\N	page	\N	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+8	services.graph	service	/services/graph	\N	page	/api/v1/export/graph-overview	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+9	pricing.ui	pricing	/services/{id}/edit#flavours	\N	page	/api/v1/export/pricing	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+10	sla.ui	sla	/services/{id}/edit#sla	\N	page	/api/v1/export/sla	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+11	export.taxonomy	export	/api/v1/export/taxonomy	\N	api	/api/v1/export/taxonomy	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+12	export.graph	export	/api/v1/export/graph-overview	\N	api	/api/v1/export/graph-overview	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+13	export.pricing	export	/api/v1/export/pricing	\N	api	/api/v1/export/pricing	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+14	export.sla	export	/api/v1/export/sla	\N	api	/api/v1/export/sla	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+15	export.bundle	export	/api/v1/export/bundle	\N	api	/api/v1/export/bundle	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+16	export.manifest	export	/api/v1/export/manifest	\N	api	/api/v1/export/manifest	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+17	export.c3_relationships	export	/api/v1/export/c3-relationships	\N	api	/api/v1/export/c3-relationships	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+18	export.capability_map	export	/api/v1/export/capability-map-hierarchy	\N	api	/api/v1/export/capability-map-hierarchy	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+19	import.review	import	/import	\N	page	/api/v1/export/bundle	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+20	import.admin_review	import	/admin/import	\N	page	/api/v1/export/bundle	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
+21	import.upload	import	/import/upload	\N	page	/api/v1/export/bundle	t	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
 \.
 
 
@@ -5752,7 +5832,7 @@ COPY platform.export_bundle_audit (id, bundle_key, contract_version, schema_vers
 --
 
 COPY platform.export_bundle_metadata (bundle_key, contract_version, schema_version, retention_days, archive_after_days, notes, updated_at) FROM stdin;
-service_catalog_bundle	2026-03-30.c3-v3	canonical-23	365	90	Service graph + pricing + SLA + taxonomy + import/audit exports	2000-01-01 00:00:00+00
+service_catalog_bundle	2026-03-30.c3-v3	canonical-23	365	90	Service graph + pricing + SLA + taxonomy + import/audit exports	2000-01-01 01:00:00+01
 \.
 
 
@@ -5769,11 +5849,11 @@ COPY platform.module_installation_history (id, module_code, action, status, app_
 --
 
 COPY platform.module_registry (id, module_code, module_label, is_mandatory, enabled, schema_installed, reference_seed_installed, business_data_present, ui_visible, api_enabled, version, install_order, config_json, activated_at, activated_by, updated_at) FROM stdin;
-1	DATABASE_LAYER	Database Layer	t	f	f	f	f	f	f	1.0.0	0	\N	\N	\N	2000-01-01 00:00:00+00
-2	PLATFORM_CORE	Platform Core	t	f	f	f	f	f	f	1.0.0	1	\N	\N	\N	2000-01-01 00:00:00+00
-3	SERVICE_CATALOGUE_CORE	Service Catalogue	t	f	f	f	f	f	f	1.0.0	2	\N	\N	\N	2000-01-01 00:00:00+00
-4	C3_TAXONOMY	C3 Capability Taxonomy	f	f	f	f	f	f	f	1.0.0	3	\N	\N	\N	2000-01-01 00:00:00+00
-5	MANAGEMENT	Management Cockpit	t	f	f	f	f	f	f	1.0.0	4	\N	\N	\N	2000-01-01 00:00:00+00
+1	DATABASE_LAYER	Database Layer	t	f	f	f	f	f	f	1.0.0	0	\N	\N	\N	2000-01-01 01:00:00+01
+2	PLATFORM_CORE	Platform Core	t	f	f	f	f	f	f	1.0.0	1	\N	\N	\N	2000-01-01 01:00:00+01
+3	SERVICE_CATALOGUE_CORE	Service Catalogue	t	f	f	f	f	f	f	1.0.0	2	\N	\N	\N	2000-01-01 01:00:00+01
+4	C3_TAXONOMY	C3 Capability Taxonomy	f	f	f	f	f	f	f	1.0.0	3	\N	\N	\N	2000-01-01 01:00:00+01
+5	MANAGEMENT	Management Cockpit	t	f	f	f	f	f	f	1.0.0	4	\N	\N	\N	2000-01-01 01:00:00+01
 \.
 
 
@@ -5790,7 +5870,7 @@ COPY platform.refresh_tokens (id, user_id, token_hash, expires_at, revoked_at, c
 --
 
 COPY platform.release_metadata (id, release_version, schema_version, release_notes, released_at, applied_at, applied_by, is_current, release_hash, metadata_json) FROM stdin;
-1	1.0.0	1.0.0	Initial release — Service Catalogue v2.1	\N	2000-01-01 00:00:00+00	init	t	\N	\N
+1	1.0.0	1.0.0	Initial release — Service Catalogue v2.1	\N	2000-01-01 01:00:00+01	init	t	\N	\N
 \.
 
 
@@ -5799,48 +5879,49 @@ COPY platform.release_metadata (id, release_version, schema_version, release_not
 --
 
 COPY platform.schema_migrations (id, migration_key, migration_label, schema_version, app_version, applied_at, applied_by, checksum, duration_ms, rollback_sql, notes) FROM stdin;
-1	00_bootstrap	Bootstrap — schemas + extensions	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-2	01_platform	Platform — AppConfig, Users, RefreshTokens, AuditLog	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-3	02_ref	Reference data — lookup tables	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-4	03_groups	Groups — AppGroup, AppGroupPermission	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-5	04_core	Core — ServiceCatalog main table	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-6	05_graph	Graph — ServiceRelation, ServiceRelationRaw	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-7	06_pricing	Pricing — ServiceFlavour, ServiceSla	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-8	07_domains	Domains — ServiceAvailableOn M:N	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-9	08_ownership	Ownership — ServiceRoleAssignment, ServiceC3Mapping	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-10	09_import	Import — ImportBatch, ImportRow, ImportIssue	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-11	10_indexes	Indexes — performance indexes	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-12	11_c3	C3 — taxonomy, entities, links, builder	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-13	12_exports_retention	Exports + retention — views, archive	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-14	13_install_system	Install system — state machine, migrations, modules	1.0.0	\N	2000-01-01 00:00:00+00	init	\N	\N	\N	\N
-15	14_spiral_versioning	FMN Spiral versioning — fmn_spiral columns on C3 entity tables, Spiral_4/5/7 seed	2.1.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	fmn_spiral VARCHAR(20) added to c3_taxonomy, c3_application, c3_data_object, c3_service, c3_technology_interaction, c3_capability_builder; Spiral_4/5/7 seeded into ref_spiral_baseline
-16	15_itil_catalogue_phase1	ITIL-ready catalogue Phase 1 — service offerings, support model, audience policy, operational links	2.2.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds additive service-level metadata to data.service_catalog plus data.service_offering, data.service_support_model, data.service_audience_policy, and data.service_operational_link
-17	16_consumer_value	Consumer value additive column	2.2.1	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds additive consumer_value field to data.service_catalog
-18	17_spiral_membership	C3 entity multi-spiral membership	2.1.3	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds c3_entity_spiral_membership, backfills existing C3 entities, seeds Spiral_4/5, and exposes v_c3_entity_membership_matrix.
-19	18_user_persona	Persona preference for user-driven UX lenses	2.2.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds preferred_persona to platform.users for Consumer, Service Owner, Capability Manager, and Administrator journeys
-20	19_capability_abbreviations	Capability abbreviations for stable Level-3 slugs	2.2.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Populates C3 capability abbreviations for L1/L2/L3 URL slugs
-21	20_capability_coverage_views	Generic capability coverage helper views	2.2.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds SQL views for capability requirements, coverage, completeness, evidence, and overlap API support
-22	21_contract_governance	Contract governance foundation	2.3.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds vendor, contract, contract-to-service/capability links, and governance finding dismissal audit tables
-23	22_governance_views	Governance radar and advisor views	2.3.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds service risk radar, owner load, contract overlap, renewal risk, and gap/duplication advisor views
-24	23_service_portfolio	Service portfolio and governance metadata foundation	2.3.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds service portfolios, lifecycle stage reference values, criticality reference values, and service-level portfolio/review metadata
-25	24_readiness_rules	Configurable readiness rules	2.4.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds readiness rules and auditable service-level exceptions
-26	25_capability_governance	Capability governance coverage cockpit	2.5.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds normalized capability mapping roles and coverage/gap/overlap governance views
-27	26_governance_workflow	Governance workflow reviews and decisions	2.6.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds governance reviews, decision log, statuses, and service-linked workflow history
-28	27_impact_analysis	Impact analysis helper views and relation kinds	1.2.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds normalized impact nodes and edges for service/capability traversal.
-29	29_reduction_low_risk_cleanup	Reduction low-risk cleanup	2.9.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Drops retired notification/request/preference objects, preferred_persona, and orphan archive export views.
-30	30_reduction_domain_model_simplification	Reduction stage 10 domain model simplification	3.0.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Keeps historical lifecycle/status and decision data; reduces active readiness rules to five core user-fixable rules
-31	31_locale_cs_en_only	Reduce supported UI locales to Czech and English	2.2.0-reduction	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Migrates sk/de/legacy locale preferences to the canonical cs/en product decision and enforces the new allowed set.
-32	32_final_reduction_sunset_cleanup	Final v1.2 reduction sunset cleanup	2.8.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Removes retired risk/advisor/procurement DB objects and keeps owner load as a service/readiness/C3 view
-33	33_readiness_rule_explanations	Readiness rule explanations	3.1.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds why/how-to/evidence explanation texts to readiness rules (split from 28).
-34	34_c3_board_state	C3 governance board state	3.1.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds c3_board_state and v_c3_board_lane (split from 28).
-35	35_canonical_service_fields	Canonical service lifecycle, review date and portfolio	3.2.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Makes lifecycle_stage_code, review_due_at and portfolio_id canonical; legacy mirrors kept in sync by trigger; v_owner_load reads canonical fields.
-36	36_service_sla_canonical	Canonical service-level SLA in service_sla	3.3.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Primary service-level service_sla row is canonical; service_catalog sla_* columns are a trigger-synced mirror.
-37	37_offering_request_inheritance	Offering request fields inherit from the service	3.4.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Offering requestable/approval/channel/lead time: NULL inherits the service value; v_service_offering_effective resolves effective values.
-38	38_c3_entity_link_view	Unified C3 entity link read model	3.5.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds v_c3_entity_link over the seven C3 capability/technology-interaction link tables.
-39	39_drop_legacy_service_mirrors	Drop legacy service mirror columns	3.6.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Removes lifecycle_state, service_status_code, next_review_due_at, portfolio_group_code and catalogue sla_* columns; views read canonical fields.
-40	40_service_catalog_source	Service catalogue import provenance table and merged description fields	3.7.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Moves import raw/source columns to data.service_catalog_source; merges value_proposition/business_purpose into consumer_value and business_summary into short_description/description.
-41	41_graph_node_layout	Per-view graph node layout	3.8.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Adds data.graph_node_layout (view_key, node_id); moves service_catalog.graph_x/graph_y to the service-overview/portfolio view.
-42	42_c3_entity_link_table	C3 link tables merged into c3_entity_link	3.9.0	\N	2000-01-01 00:00:00+00	\N	\N	\N	\N	Moves the seven C3 capability/technology-interaction link tables into data.c3_entity_link; the old names are updatable compatibility views.
+1	00_bootstrap	Bootstrap — schemas + extensions	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+2	01_platform	Platform — AppConfig, Users, RefreshTokens, AuditLog	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+3	02_ref	Reference data — lookup tables	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+4	03_groups	Groups — AppGroup, AppGroupPermission	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+5	04_core	Core — ServiceCatalog main table	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+6	05_graph	Graph — ServiceRelation, ServiceRelationRaw	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+7	06_pricing	Pricing — ServiceFlavour, ServiceSla	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+8	07_domains	Domains — ServiceAvailableOn M:N	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+9	08_ownership	Ownership — ServiceRoleAssignment, ServiceC3Mapping	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+10	09_import	Import — ImportBatch, ImportRow, ImportIssue	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+11	10_indexes	Indexes — performance indexes	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+12	11_c3	C3 — taxonomy, entities, links, builder	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+13	12_exports_retention	Exports + retention — views, archive	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+14	13_install_system	Install system — state machine, migrations, modules	1.0.0	\N	2000-01-01 01:00:00+01	init	\N	\N	\N	\N
+15	14_spiral_versioning	FMN Spiral versioning — fmn_spiral columns on C3 entity tables, Spiral_4/5/7 seed	2.1.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	fmn_spiral VARCHAR(20) added to c3_taxonomy, c3_application, c3_data_object, c3_service, c3_technology_interaction, c3_capability_builder; Spiral_4/5/7 seeded into ref_spiral_baseline
+16	15_itil_catalogue_phase1	ITIL-ready catalogue Phase 1 — service offerings, support model, audience policy, operational links	2.2.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds additive service-level metadata to data.service_catalog plus data.service_offering, data.service_support_model, data.service_audience_policy, and data.service_operational_link
+17	16_consumer_value	Consumer value additive column	2.2.1	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds additive consumer_value field to data.service_catalog
+18	17_spiral_membership	C3 entity multi-spiral membership	2.1.3	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds c3_entity_spiral_membership, backfills existing C3 entities, seeds Spiral_4/5, and exposes v_c3_entity_membership_matrix.
+19	18_user_persona	Persona preference for user-driven UX lenses	2.2.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds preferred_persona to platform.users for Consumer, Service Owner, Capability Manager, and Administrator journeys
+20	19_capability_abbreviations	Capability abbreviations for stable Level-3 slugs	2.2.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Populates C3 capability abbreviations for L1/L2/L3 URL slugs
+21	20_capability_coverage_views	Generic capability coverage helper views	2.2.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds SQL views for capability requirements, coverage, completeness, evidence, and overlap API support
+22	21_contract_governance	Contract governance foundation	2.3.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds vendor, contract, contract-to-service/capability links, and governance finding dismissal audit tables
+23	22_governance_views	Governance radar and advisor views	2.3.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds service risk radar, owner load, contract overlap, renewal risk, and gap/duplication advisor views
+24	23_service_portfolio	Service portfolio and governance metadata foundation	2.3.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds service portfolios, lifecycle stage reference values, criticality reference values, and service-level portfolio/review metadata
+25	24_readiness_rules	Configurable readiness rules	2.4.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds readiness rules and auditable service-level exceptions
+26	25_capability_governance	Capability governance coverage cockpit	2.5.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds normalized capability mapping roles and coverage/gap/overlap governance views
+27	26_governance_workflow	Governance workflow reviews and decisions	2.6.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds governance reviews, decision log, statuses, and service-linked workflow history
+28	27_impact_analysis	Impact analysis helper views and relation kinds	1.2.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds normalized impact nodes and edges for service/capability traversal.
+29	29_reduction_low_risk_cleanup	Reduction low-risk cleanup	2.9.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Drops retired notification/request/preference objects, preferred_persona, and orphan archive export views.
+30	30_reduction_domain_model_simplification	Reduction stage 10 domain model simplification	3.0.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Keeps historical lifecycle/status and decision data; reduces active readiness rules to five core user-fixable rules
+31	31_locale_cs_en_only	Reduce supported UI locales to Czech and English	2.2.0-reduction	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Migrates sk/de/legacy locale preferences to the canonical cs/en product decision and enforces the new allowed set.
+32	32_final_reduction_sunset_cleanup	Final v1.2 reduction sunset cleanup	2.8.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Removes retired risk/advisor/procurement DB objects and keeps owner load as a service/readiness/C3 view
+33	33_readiness_rule_explanations	Readiness rule explanations	3.1.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds why/how-to/evidence explanation texts to readiness rules (split from 28).
+34	34_c3_board_state	C3 governance board state	3.1.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds c3_board_state and v_c3_board_lane (split from 28).
+35	35_canonical_service_fields	Canonical service lifecycle, review date and portfolio	3.2.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Makes lifecycle_stage_code, review_due_at and portfolio_id canonical; legacy mirrors kept in sync by trigger; v_owner_load reads canonical fields.
+36	36_service_sla_canonical	Canonical service-level SLA in service_sla	3.3.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Primary service-level service_sla row is canonical; service_catalog sla_* columns are a trigger-synced mirror.
+37	37_offering_request_inheritance	Offering request fields inherit from the service	3.4.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Offering requestable/approval/channel/lead time: NULL inherits the service value; v_service_offering_effective resolves effective values.
+38	38_c3_entity_link_view	Unified C3 entity link read model	3.5.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds v_c3_entity_link over the seven C3 capability/technology-interaction link tables.
+39	39_drop_legacy_service_mirrors	Drop legacy service mirror columns	3.6.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Removes lifecycle_state, service_status_code, next_review_due_at, portfolio_group_code and catalogue sla_* columns; views read canonical fields.
+40	40_service_catalog_source	Service catalogue import provenance table and merged description fields	3.7.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Moves import raw/source columns to data.service_catalog_source; merges value_proposition/business_purpose into consumer_value and business_summary into short_description/description.
+41	41_graph_node_layout	Per-view graph node layout	3.8.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Adds data.graph_node_layout (view_key, node_id); moves service_catalog.graph_x/graph_y to the service-overview/portfolio view.
+42	42_c3_entity_link_table	C3 link tables merged into c3_entity_link	3.9.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Moves the seven C3 capability/technology-interaction link tables into data.c3_entity_link; the old names are updatable compatibility views.
+43	43_security_scoring_sso	Audit actions, session control, OIDC identity, completeness score	3.10.0	\N	2000-01-01 01:00:00+01	\N	\N	\N	\N	Completes the audit action list, adds per-user session/password flags and OIDC identity, and maintains completeness_score with triggers.
 \.
 
 
@@ -5849,7 +5930,7 @@ COPY platform.schema_migrations (id, migration_key, migration_label, schema_vers
 --
 
 COPY platform.system_installation (id, install_status, install_mode, install_lock, lock_token, lock_acquired_at, locked_by, started_at, completed_at, failed_at, failure_reason, performed_by, install_summary, created_at, updated_at) FROM stdin;
-1	NOT_INSTALLED	\N	f	\N	\N	\N	\N	\N	\N	\N	\N	\N	2000-01-01 00:00:00+00	2000-01-01 00:00:00+00
+1	NOT_INSTALLED	\N	f	\N	\N	\N	\N	\N	\N	\N	\N	\N	2000-01-01 01:00:00+01	2000-01-01 01:00:00+01
 \.
 
 
@@ -5857,7 +5938,7 @@ COPY platform.system_installation (id, install_status, install_mode, install_loc
 -- Data for Name: users; Type: TABLE DATA; Schema: platform; Owner: -
 --
 
-COPY platform.users (id, username, display_name, email, role, is_active, preferred_lang, preferred_theme, auth_provider, external_principal, password_hash, given_name, surname, phone, department, avatar_color, last_login_at, last_sso_login_at, last_login_ip, created_at, updated_at) FROM stdin;
+COPY platform.users (id, username, display_name, email, role, is_active, preferred_lang, preferred_theme, auth_provider, external_principal, password_hash, given_name, surname, phone, department, avatar_color, last_login_at, last_sso_login_at, last_login_ip, created_at, updated_at, must_change_password, sessions_invalid_before, oidc_issuer, oidc_subject) FROM stdin;
 \.
 
 
@@ -6187,7 +6268,7 @@ SELECT pg_catalog.setval('platform.release_metadata_id_seq', 1, true);
 -- Name: schema_migrations_id_seq; Type: SEQUENCE SET; Schema: platform; Owner: -
 --
 
-SELECT pg_catalog.setval('platform.schema_migrations_id_seq', 42, true);
+SELECT pg_catalog.setval('platform.schema_migrations_id_seq', 43, true);
 
 
 --
@@ -7769,10 +7850,59 @@ CREATE UNIQUE INDEX ux_users_external_principal ON platform.users USING btree (e
 
 
 --
+-- Name: ux_users_oidc_identity; Type: INDEX; Schema: platform; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_users_oidc_identity ON platform.users USING btree (oidc_issuer, oidc_subject) WHERE (oidc_subject IS NOT NULL);
+
+
+--
 -- Name: ref_portfolio_group trg_ref_portfolio_group_sync_portfolio; Type: TRIGGER; Schema: data; Owner: -
 --
 
 CREATE TRIGGER trg_ref_portfolio_group_sync_portfolio AFTER INSERT OR UPDATE OF name ON data.ref_portfolio_group FOR EACH ROW EXECUTE FUNCTION data.fn_ref_portfolio_group_sync_portfolio();
+
+
+--
+-- Name: service_available_on trg_service_available_on_completeness; Type: TRIGGER; Schema: data; Owner: -
+--
+
+CREATE TRIGGER trg_service_available_on_completeness AFTER INSERT OR DELETE OR UPDATE ON data.service_available_on FOR EACH ROW EXECUTE FUNCTION data.trg_refresh_service_completeness();
+
+
+--
+-- Name: service_c3_mapping trg_service_c3_mapping_completeness; Type: TRIGGER; Schema: data; Owner: -
+--
+
+CREATE TRIGGER trg_service_c3_mapping_completeness AFTER INSERT OR DELETE OR UPDATE ON data.service_c3_mapping FOR EACH ROW EXECUTE FUNCTION data.trg_refresh_service_completeness();
+
+
+--
+-- Name: service_catalog trg_service_catalog_completeness; Type: TRIGGER; Schema: data; Owner: -
+--
+
+CREATE TRIGGER trg_service_catalog_completeness AFTER INSERT OR UPDATE OF title, service_type_code, description, service_id, unit_of_measure, portfolio_id, short_description ON data.service_catalog FOR EACH ROW EXECUTE FUNCTION data.trg_refresh_service_completeness();
+
+
+--
+-- Name: service_flavour trg_service_flavour_completeness; Type: TRIGGER; Schema: data; Owner: -
+--
+
+CREATE TRIGGER trg_service_flavour_completeness AFTER INSERT OR DELETE OR UPDATE ON data.service_flavour FOR EACH ROW EXECUTE FUNCTION data.trg_refresh_service_completeness();
+
+
+--
+-- Name: service_role_assignment trg_service_role_assignment_completeness; Type: TRIGGER; Schema: data; Owner: -
+--
+
+CREATE TRIGGER trg_service_role_assignment_completeness AFTER INSERT OR DELETE OR UPDATE ON data.service_role_assignment FOR EACH ROW EXECUTE FUNCTION data.trg_refresh_service_completeness();
+
+
+--
+-- Name: service_sla trg_service_sla_completeness; Type: TRIGGER; Schema: data; Owner: -
+--
+
+CREATE TRIGGER trg_service_sla_completeness AFTER INSERT OR DELETE OR UPDATE ON data.service_sla FOR EACH ROW EXECUTE FUNCTION data.trg_refresh_service_completeness();
 
 
 --

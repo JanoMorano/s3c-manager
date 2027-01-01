@@ -22,6 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const headerStore = await headers();
   const cookieLocale = normalizeSupportedLocale(cookieStore.get('sc_locale')?.value);
   const headerLocale = headerStore.get('accept-language');
+  const nonce = headerStore.get('x-nonce') ?? undefined;
   const resolvedLocale = cookieLocale ?? resolveLocaleFromHeader(headerLocale);
   const themeBootstrap = `
     (function(){
@@ -37,8 +38,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={resolvedLocale} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
-        <script dangerouslySetInnerHTML={{ __html: getLocaleBootstrapScript() }} />
+        {/* Browsers hide the nonce attribute after parsing, hence suppressHydrationWarning. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: getLocaleBootstrapScript() }} />
       </head>
       <body>
         <I18nProvider initialLocale={resolvedLocale}>

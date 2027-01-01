@@ -29,6 +29,12 @@ function sanitizeNext(raw: string | null | undefined): string {
   }
 }
 
+// Codes returned by GET /api/v1/auth/oidc/callback.
+const SSO_ERRORS = [
+  'provider_unavailable', 'expired', 'rejected', 'no_account', 'no_role',
+  'account_disabled', 'account_conflict', 'domain_not_allowed', 'missing_identity',
+] as const;
+
 export default function LoginPage() {
   const t = useT();
   const router       = useRouter();
@@ -40,6 +46,9 @@ export default function LoginPage() {
   const [busy,  setBusy]  = useState(false);
   const [ssoChecking, setSsoChecking] = useState(false);
   const [ssoMessage, setSsoMessage] = useState<string | null>(null);
+  const [oidc, setOidc] = useState<{ label: string | null; adminOnlyPassword: boolean } | null>(null);
+  const ssoError = searchParams?.get('sso_error');
+  const ssoErrorKey = SSO_ERRORS.find((code) => code === ssoError) ?? (ssoError ? 'failed' : null);
 
   useEffect(() => {
     const next = sanitizeNext(searchParams?.get('next'));
@@ -66,6 +75,9 @@ export default function LoginPage() {
         }
 
         const modes = await modesRes.json().catch(() => null);
+        if (!cancelled && modes?.oidc) {
+          setOidc({ label: modes.oidc_label ?? null, adminOnlyPassword: modes.local_admin_only === true });
+        }
         if (cancelled || !modes?.sso) {
           setSsoMessage(null);
           return;
@@ -144,6 +156,21 @@ export default function LoginPage() {
         <p className={styles.subtitle}>{t('auth.login.subtitle')}</p>
         {ssoChecking && <div className={styles.infoMsg} role="status">{t('auth.login.sso_checking')}</div>}
         {!ssoChecking && ssoMessage && <div className={styles.infoMsg} role="status">{ssoMessage}</div>}
+        {ssoErrorKey && <div className={styles.errorMsg} role="alert">{t(`auth.login.sso_error.${ssoErrorKey}`)}</div>}
+        {oidc && (
+          <>
+            {/* A full navigation: the endpoint redirects to the identity provider. */}
+            <a
+              className={styles.ssoBtn}
+              href={`/api/v1/auth/oidc/login?next=${encodeURIComponent(sanitizeNext(searchParams?.get('next')))}`}
+            >
+              {oidc.label || t('auth.login.sso_button')}
+            </a>
+            <div className={styles.divider}>
+              <span>{t(oidc.adminOnlyPassword ? 'auth.login.local_admin_divider' : 'auth.login.local_divider')}</span>
+            </div>
+          </>
+        )}
         <form onSubmit={handleSubmit} className={styles.form}>
           <label className={styles.label} htmlFor={usernameInputId}>{t('auth.login.username_label')}</label>
           <input

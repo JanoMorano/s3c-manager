@@ -7,9 +7,14 @@ const { requireAuth } = require('../middleware/auth');
 const { canEdit } = require('../middleware/rbac');
 const { validateRelation } = require('../services/validation');
 const { getPool } = require('../db/pool');
+const { RELATION_TYPE_CODES } = require('../../../shared/service-catalogue/relationTypes');
 
 const router = express.Router();
 router.use(requireAuth);
+
+function parseId(value) {
+    return /^[1-9]\d{0,17}$/.test(value) ? value : null;
+}
 
 function normalizeRelationBody(body) {
   return {
@@ -67,12 +72,17 @@ router.post('/', canEdit, async (req, res, next) => {
 //                    impact_mode, impact_level, relation_note, is_verified, is_inferred
 router.put('/:id', canEdit, async (req, res, next) => {
     try {
-        const id  = parseInt(req.params.id);
+        const id  = parseId(req.params.id);
+        if (!id) return res.status(400).json({ error: 'Neplatné ID relace' });
         const rel = await repo.findById(id);
         if (!rel) return res.status(404).json({ error: 'Relace nenalezena' });
 
         const pool = getPool();
         const b    = req.body;
+
+        if (b.relation_type !== undefined && !RELATION_TYPE_CODES.includes(b.relation_type)) {
+            return res.status(422).json({ errors: [{ field: 'relation_type', message: `Typ relace musí být: ${RELATION_TYPE_CODES.join(', ')}` }] });
+        }
 
         // Partial update — only provided fields are changed
         const updates = [];
@@ -109,7 +119,8 @@ router.put('/:id', canEdit, async (req, res, next) => {
 // DELETE /api/v1/relations/:id
 router.delete('/:id', canEdit, async (req, res, next) => {
     try {
-        const id  = parseInt(req.params.id);
+        const id  = parseId(req.params.id);
+        if (!id) return res.status(400).json({ error: 'Neplatné ID relace' });
         const rel = await repo.findById(id);
         if (!rel) return res.status(404).json({ error: 'Relace nenalezena' });
         await repo.remove(id);

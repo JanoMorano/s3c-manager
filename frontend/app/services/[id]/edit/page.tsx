@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { use, useEffect, useState, useCallback, useMemo } from 'react';
+import { use, useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import PageHeader from '@/app/components/PageHeader';
 import { CodeEditor, ConflictModal, EditorSubNav, StickySaveBar, UserPicker, type EditorSubNavSection, type SaveState } from '@/app/components/layout-v2';
@@ -76,6 +76,9 @@ export default function ServiceEditorPage({ params }: Props) {
   const [saving,    setSaving]    = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveConflict, setSaveConflict] = useState<string | null>(null);
+  // Version the form was filled from. SWR refreshes `svc` in the background, so its
+  // current updated_at would hide a change made by someone else.
+  const loadedVersion = useRef<string | null>(null);
   const [saved,     setSaved]     = useState(false);
   const [phase4Saved, setPhase4Saved] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(EDITOR_TABS[0].id);
@@ -139,6 +142,7 @@ export default function ServiceEditorPage({ params }: Props) {
   // Populate form when service data loads
   useEffect(() => {
     if (!svc || isDirty) return;
+    loadedVersion.current = svc.updated_at ?? null;
     // available_on is a string[] hydrated by _hydrateService, not a CSV string.
     const currentDomains = Array.isArray(svc.available_on)
       ? svc.available_on
@@ -340,7 +344,8 @@ export default function ServiceEditorPage({ params }: Props) {
         });
       }
 
-      await updateService(id, serviceUpdate);
+      const savedService = await updateService(id, { ...serviceUpdate, expected_updated_at: loadedVersion.current });
+      loadedVersion.current = savedService.updated_at ?? null;
 
       // 2. Update domains (separate PUT)
       if (dirtyFields.domains && data.domains) {

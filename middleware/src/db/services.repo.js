@@ -256,7 +256,7 @@ async function findAllDirect({
         updated_at: 'sc.updated_at',
     };
     const sortCol = sortColMap[sort] || 'sc.title';
-    const sortDir = order.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+    const sortDir = String(order).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
 
     const filters = ['sc.is_deleted = FALSE', 'sc.is_stub = FALSE'];
     // Legacy status and lifecycle filters are mapped to lifecycle stages.
@@ -462,6 +462,7 @@ async function findAllDirect({
             gl.x AS graph_x,
             gl.y AS graph_y,
             sc.updated_at,
+            sc.completeness_score::float8 AS completeness_score,
             scm.c3_uuid,
             EXISTS (
                 SELECT 1
@@ -891,7 +892,7 @@ async function create(input, performedBy) {
         security_classification_code: data.security_classification || data.security_classification_code || null,
         is_stub: createIsStub,
         service_url: data.service_url || data.source_url || null,
-        notes_json: serializeJson(data.notes),
+        notes_json: serializeJson(data.notes ?? data.notes_json),
         retired_note: data.retired_note || null,
         consumer_value: data.consumer_value || fallbacks.consumer_value || null,
         created_by: performedBy,
@@ -963,7 +964,7 @@ async function update(serviceId, input, performedBy) {
         'short_description', 'detailed_description', 'description', 'unit_of_measure',
         'charging_basis', 'rate_note', 'ordering_note', 'exclusions',
         'security_classification', 'source_url',
-        'service_url', 'notes', 'retired_note', 'scope_text',
+        'service_url', 'notes', 'notes_json', 'retired_note', 'scope_text',
         'operational_notes_raw', 'budget_activity_code',
         'global_service_group_code', 'service_line_code', 'organizational_element_code',
         'target_audience_summary', 'requestable', 'lifecycle_stage_code',
@@ -972,7 +973,7 @@ async function update(serviceId, input, performedBy) {
         'review_owner_user_id', 'consumer_value',
     ]);
 
-    const jsonFields = new Set(['notes']);
+    const jsonFields = new Set(['notes', 'notes_json']);
     const integerFields = new Set(['review_owner_user_id', 'portfolio_id']);
     const decimalFields = new Set();
     const dateFields = new Set(['review_due_at']);
@@ -1044,19 +1045,15 @@ async function softDelete(serviceId, performedBy) {
     `, [serviceId, performedBy]);
 }
 
-async function updateScore() {
-    return null;
-}
-
-async function serviceIdExists(serviceId, excludeServiceId = null) {
+/** With `deleted`, looks for the id among soft-deleted services; the id stays reserved there. */
+async function serviceIdExists(serviceId, { deleted = false } = {}) {
     const result = await getPool().query(`
         SELECT 1 AS found
         FROM data.service_catalog
         WHERE service_id = $1
-          AND ($2::varchar IS NULL OR service_id <> $2)
-          AND is_deleted = FALSE
+          AND is_deleted = $2
         LIMIT 1
-    `, [serviceId, excludeServiceId || null]);
+    `, [serviceId, deleted]);
     return result.rows.length > 0;
 }
 
@@ -1069,7 +1066,6 @@ module.exports = {
     create,
     update,
     softDelete,
-    updateScore,
     serviceIdExists,
     setDomains,
     setRole,

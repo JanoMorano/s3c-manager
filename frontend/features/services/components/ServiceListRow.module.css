@@ -3,12 +3,12 @@
 .row {
   display: grid;
   grid-template-columns:
-    minmax(260px, 1.5fr)
-    112px
-    150px
-    150px
-    150px
-    144px;
+    minmax(200px, 2.4fr)
+    96px
+    minmax(104px, 1fr)
+    120px
+    minmax(96px, 1fr)
+    132px;
   align-items: center;
   gap: 0 var(--space-4);
   margin: var(--space-2) var(--space-3);
@@ -173,7 +173,7 @@
 
 @media (max-width: 1200px) {
   .row {
-    grid-template-columns: minmax(220px, 1fr) 120px 140px 120px 120px;
+    grid-template-columns: minmax(180px, 1fr) 96px 120px 112px 120px;
   }
 
   .colCapability {
@@ -191,3 +191,6 @@
     display: none;
   }
 }
+
+/* Grid items may shrink below their content, so the last column stays inside the row. */
+.row > * { min-width: 0; }

@@ -1,5 +1,6 @@
 'use strict';
 
+const { AsyncLocalStorage } = require('node:async_hooks');
 const { Pool } = require('pg');
 const config = require('../config');
 const logger = require('../utils/logger');
@@ -12,6 +13,9 @@ let sharedPool;
 let sharedPoolConnect;
 let platformPool;
 let dataPool;
+
+// Client of the transaction running in the current async context (see withTransaction).
+const transactionContext = new AsyncLocalStorage();
 
 function wait(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -47,7 +51,7 @@ class PgPoolWrapper {
     }
 
     async query(text, values = []) {
-        return this.raw.query(text, values);
+        return (transactionContext.getStore() ?? this.raw).query(text, values);
     }
 }
 
@@ -113,6 +117,29 @@ async function query(text, values = []) {
     return getDataPool().query(text, values);
 }
 
+/**
+ * Runs `work` in one database transaction. Every repository call made inside
+ * it joins the transaction, because the pool wrapper picks up the client from
+ * the async context. Nested calls join the outer transaction.
+ * Queries must be awaited one after another: they share a single connection.
+ */
+async function withTransaction(work) {
+    if (transactionContext.getStore()) return work();
+    const client = await sharedPool.connect();
+    let broken = null;
+    try {
+        await client.query('BEGIN');
+        const result = await transactionContext.run(client, work);
+        await client.query('COMMIT');
+        return result;
+    } catch (err) {
+        await client.query('ROLLBACK').catch((rollbackErr) => { broken = rollbackErr; });
+        throw err;
+    } finally {
+        client.release(broken ?? undefined);
+    }
+}
+
 async function closePools() {
     if (sharedPool) {
         await sharedPool.end().catch(() => {});
@@ -130,4 +157,5 @@ module.exports = {
     getPlatformPool,
     getDataPool,
     query,
+    withTransaction,
 };

@@ -10,6 +10,25 @@ const { getPool } = require('../../db/pool');
 
 const router = express.Router();
 
+const SLA_NUMBERS = {
+    availability_pct: { min: 0, max: 100, message: 'Dostupnost musí být číslo 0–100 %' },
+    restoration_hours: { min: 0, max: 100000, message: 'Doba obnovy musí být nezáporné číslo' },
+    delivery_days: { min: 0, max: 100000, message: 'Doba dodání musí být nezáporné číslo' },
+};
+
+function parseSlaNumbers(body) {
+    const values = {};
+    const errors = [];
+    for (const [field, { min, max, message }] of Object.entries(SLA_NUMBERS)) {
+        const raw = body[field];
+        if (raw == null || raw === '') { values[field] = null; continue; }
+        const value = Number(String(raw).replace(',', '.'));
+        if (!Number.isFinite(value) || value < min || value > max) errors.push({ field, message });
+        values[field] = value;
+    }
+    return { values, errors };
+}
+
 // ─── GET /services/:id/sla ────────────────────────────────────────────────────
 // Returns detailed SLA records from ServiceSla, not only summary scalar fields in ServiceCatalog.
 // flavour_id = null means the SLA applies to the whole service; otherwise it applies to a specific flavour.
@@ -68,6 +87,8 @@ router.post('/:id/sla', canEdit, async (req, res, next) => {
         if (!svc) return res.status(404).json({ error: 'Služba nenalezena' });
 
         const b = req.body || {};
+        const { values, errors } = parseSlaNumbers(b);
+        if (errors.length) return res.status(422).json({ errors });
         const pool = getPool();
 
         // Resolve BIGINT service id
@@ -78,14 +99,10 @@ router.post('/:id/sla', canEdit, async (req, res, next) => {
         // Resolve optional flavour_id (BIGINT) from string code or numeric id
         let flavourBigId = null;
         if (b.flavour_id != null) {
-            const flRow = await pool.query('SELECT id FROM data.service_flavour WHERE id = $1 AND is_deleted = FALSE', [parseInt(b.flavour_id, 10)]);
+            const flRow = await pool.query('SELECT id FROM data.service_flavour WHERE id = $1 AND service_id = $2 AND is_deleted = FALSE', [b.flavour_id, svcBigId]);
             if (!flRow.rows.length) return res.status(422).json({ error: `flavour_id ${b.flavour_id} nenalezen` });
             flavourBigId = flRow.rows[0].id;
         }
-
-        const avail   = b.availability_pct   != null ? parseFloat(b.availability_pct)   : null;
-        const restH   = b.restoration_hours  != null ? parseFloat(b.restoration_hours)  : null;
-        const delD    = b.delivery_days      != null ? parseFloat(b.delivery_days)      : null;
 
         const ins = await pool.query(`
                 INSERT INTO data.service_sla
@@ -94,7 +111,7 @@ router.post('/:id/sla', canEdit, async (req, res, next) => {
                      priority_model_raw, sla_note_raw)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                 RETURNING id
-            `, [svcBigId, flavourBigId, b.support_window_code ?? null, avail, restH, delD,
+            `, [svcBigId, flavourBigId, b.support_window_code ?? null, values.availability_pct, values.restoration_hours, values.delivery_days,
                 b.restoration_text ?? null, b.delivery_text ?? null, b.priority_model_raw ?? null, b.sla_note_raw ?? null]);
         const newId = ins.rows[0]?.id;
 

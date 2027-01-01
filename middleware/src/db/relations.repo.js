@@ -183,6 +183,17 @@ async function remove(id) {
     `, [id]);
 }
 
+/** Closes all relations of a service that is being deleted. */
+async function removeByService(serviceId) {
+    await getPool().query(`
+        UPDATE data.service_relation
+        SET is_deleted = TRUE,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE is_deleted = FALSE
+          AND (SELECT id FROM data.service_catalog WHERE service_id = $1) IN (from_service_id, to_service_id)
+    `, [serviceId]);
+}
+
 function normalizeImpactDepth(value) {
     const parsed = Number.parseInt(String(value ?? IMPACT_DEFAULT_DEPTH), 10);
     if (!Number.isFinite(parsed)) return IMPACT_DEFAULT_DEPTH;
@@ -381,6 +392,7 @@ module.exports = {
     create,
     update,
     remove,
+    removeByService,
     traverseImpactGraph,
     getServiceImpact,
     getCapabilityImpact,

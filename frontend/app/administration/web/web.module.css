@@ -184,3 +184,25 @@
 .state {
   background: var(--color-bg-canvas);
 }
+
+.statusList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+}
+
+.statusList > div {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) 1fr;
+  gap: 12px;
+}
+
+.statusList dt {
+  color: var(--color-text-secondary);
+}
+
+.statusList dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

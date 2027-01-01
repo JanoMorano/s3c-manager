@@ -1,15 +1,19 @@
 'use strict';
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const { getPlatformPool } = require('../db/pool');
 const { requireAuth } = require('../middleware/auth');
 const config = require('../config');
 const logger = require('../utils/logger');
-const { getConfigValues, upsertConfigValue } = require('../utils/platform-config');
+const { getConfigValues } = require('../utils/platform-config');
 const audit = require('../db/audit.repo');
+const sessions = require('../services/session.service');
+const oidc = require('../services/oidc.service');
+const sso = require('../services/sso.service');
+const { readCookie } = require('../utils/cookies');
+const { checkPassword } = require('../utils/password-policy');
 const { normalizeLocale } = require('../../../shared/i18n/locales');
 const { tReq } = require('../utils/i18n');
 
@@ -49,7 +53,12 @@ const router = express.Router();
 const ACCESS_COOKIE_NAME = 'sc_access_token';
 const REFRESH_COOKIE_NAME = 'sc_refresh_token';
 const LOCALE_COOKIE_NAME = 'sc_locale';
-const MUST_CHANGE_PASSWORD_KEY = 'auth.admin_must_change_password';
+const OIDC_COOKIE_NAME = 'sc_oidc_tx';
+const OIDC_COOKIE_PATH = '/api/v1/auth/oidc';
+// Marks sessions opened through OIDC, so that sign-out can also end the provider session.
+const SESSION_KIND_COOKIE_NAME = 'sc_session_kind';
+// Compared when the account does not exist, so that response times do not reveal it.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 12);
 
 const loginLimiter = rateLimit({
     windowMs: config.rateLimit.auth.windowMs,
@@ -59,34 +68,23 @@ const loginLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-function generateTokens(userId, username, role, displayName) {
-    const payload = { sub: userId, username, role, display_name: displayName ?? null };
-    const access = jwt.sign(payload, config.jwt.secret, {
-        expiresIn: `${config.jwt.expiryMinutes}m`,
-        issuer: config.jwt.issuer,
-        audience: config.jwt.audience,
-    });
-    const refresh = jwt.sign({ sub: userId }, config.jwt.secret, {
-        expiresIn: `${config.jwt.refreshDays}d`,
-        issuer: config.jwt.issuer,
-        audience: config.jwt.audience,
-    });
-    return { access, refresh };
-}
+/**
+ * Second limit keyed by account. The per-address limit alone can be avoided by
+ * sending a different X-Forwarded-For when the app is reachable without a proxy.
+ */
+const accountLimiter = rateLimit({
+    windowMs: config.rateLimit.auth.windowMs,
+    max: config.rateLimit.auth.accountMax ?? 10,
+    keyGenerator: (req) => `account:${String(req.body?.username ?? '').toLowerCase().trim().slice(0, 200)}`,
+    skipSuccessfulRequests: true,
+    message: (req) => ({ error: tReq(req, 'auth.rate_limit.login') }),
+    standardHeaders: false,
+    legacyHeaders: false,
+});
 
-function normalizeIdentity(value) {
-    return String(value ?? '').trim().toLowerCase();
-}
-
-function canUserBeForcedToChangePassword(user) {
-    return user?.role === 'admin' && (user?.auth_provider ?? 'local') === 'local';
-}
-
-async function isPasswordChangeRequiredForUser(user) {
-    if (!canUserBeForcedToChangePassword(user)) return false;
-    const rows = await getConfigValues([MUST_CHANGE_PASSWORD_KEY]);
-    const raw = String(rows?.[MUST_CHANGE_PASSWORD_KEY]?.config_value ?? '').trim().toLowerCase();
-    return ['true', '1', 'yes', 'on'].includes(raw);
+/** True when the user has to set a new password before using the application. */
+function mustChangePassword(user) {
+    return user?.must_change_password === true && (user?.auth_provider ?? 'local') === 'local';
 }
 
 function isHttpsRequest(req) {
@@ -97,24 +95,16 @@ function isHttpsRequest(req) {
     return Boolean(req.secure) || forwardedProto === 'https';
 }
 
-function readCookie(req, name) {
-    const cookieHeader = String(req.headers.cookie || '');
-    if (!cookieHeader) return null;
-
-    for (const part of cookieHeader.split(';')) {
-        const [rawKey, ...rest] = part.split('=');
-        const key = String(rawKey || '').trim();
-        if (!key || key !== name) continue;
-        return decodeURIComponent(rest.join('=').trim() || '');
-    }
-
-    return null;
+function isSecureCookie(req) {
+    if (config.auth.cookieSecure === 'true') return true;
+    if (config.auth.cookieSecure === 'false') return false;
+    return isHttpsRequest(req);
 }
 
 function getAuthCookieOptions(req, maxAgeMs) {
     return {
         httpOnly: true,
-        secure: isHttpsRequest(req),
+        secure: isSecureCookie(req),
         sameSite: 'lax',
         path: '/',
         maxAge: maxAgeMs,
@@ -124,7 +114,7 @@ function getAuthCookieOptions(req, maxAgeMs) {
 function getAuthCookieClearOptions(req) {
     return {
         httpOnly: true,
-        secure: isHttpsRequest(req),
+        secure: isSecureCookie(req),
         sameSite: 'lax',
         path: '/',
     };
@@ -137,7 +127,7 @@ function setAuthCookies(req, res, { accessToken, refreshToken }) {
 
 function getLocaleCookieOptions(req) {
     return {
-        secure: isHttpsRequest(req),
+        secure: isSecureCookie(req),
         sameSite: 'lax',
         path: '/',
         maxAge: 365 * 24 * 60 * 60 * 1000,
@@ -152,6 +142,7 @@ function clearAuthCookies(req, res) {
     const clearOptions = getAuthCookieClearOptions(req);
     res.clearCookie(ACCESS_COOKIE_NAME, clearOptions);
     res.clearCookie(REFRESH_COOKIE_NAME, clearOptions);
+    res.clearCookie(SESSION_KIND_COOKIE_NAME, clearOptions);
 }
 
 const SSO_CONFIG_KEYS = {
@@ -191,40 +182,27 @@ router.get('/modes', async (req, res, next) => {
         const runtimeConfig = await getSsoRuntimeConfig();
         res.json({
             local: true,
+            local_admin_only: config.auth.localLogin === 'admin',
             sso: runtimeConfig.enabled,
+            oidc: config.auth.oidc?.enabled === true,
+            oidc_label: config.auth.oidc?.label || null,
         });
     } catch (err) {
         next(err);
     }
 });
 
-function deriveIdentityCandidates(principal) {
-    const raw = normalizeIdentity(principal);
-    const noDomain = raw.includes('\\') ? raw.split('\\').pop() : raw;
-    const alias = noDomain.includes('@') ? noDomain.split('@')[0] : noDomain;
-    return [...new Set([raw, noDomain, alias].filter(Boolean))];
-}
-
-function buildUserResponse(user, { mustChangePassword = false } = {}) {
+function buildUserResponse(user) {
     return {
         id: user.id,
         username: user.username,
         display_name: user.display_name,
         role: user.role,
         auth_provider: user.auth_provider ?? 'local',
-        must_change_password: mustChangePassword,
+        must_change_password: mustChangePassword(user),
         preferred_lang: normalizeLocale(user.preferred_lang),
         preferred_theme: user.preferred_theme || 'dark',
     };
-}
-
-async function storeRefreshToken(userId, refreshToken) {
-    const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + config.jwt.refreshDays * 24 * 60 * 60 * 1000);
-    await getPlatformPool().query(
-        'INSERT INTO platform.refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
-        [userId, tokenHash, expiresAt]
-    );
 }
 
 async function loadUserById(userId) {
@@ -238,6 +216,7 @@ async function loadUserById(userId) {
             is_active,
             auth_provider,
             external_principal,
+            must_change_password,
             preferred_lang,
             preferred_theme,
             given_name,
@@ -284,20 +263,24 @@ async function updateLoginState(userId, req, { isSso = false, ssoProfile = null 
     ]);
 }
 
-async function issueLoginResponse(user, req, res, { isSso = false, ssoProfile = null } = {}) {
-    const effectiveDisplayName = ssoProfile?.display_name || user.display_name || null;
-    const tokens = generateTokens(user.id, user.username, user.role, effectiveDisplayName);
-    await storeRefreshToken(user.id, tokens.refresh);
+/** Creates a session: stores the refresh token and sets the cookies. */
+async function openSession(user, req, res, { isSso = false, ssoProfile = null } = {}) {
+    const displayName = ssoProfile?.display_name || user.display_name || null;
+    const tokens = sessions.generateTokens({ ...user, display_name: displayName });
+    await sessions.storeRefreshToken(user.id, tokens.refresh);
     await updateLoginState(user.id, req, { isSso, ssoProfile });
     setAuthCookies(req, res, { accessToken: tokens.access, refreshToken: tokens.refresh });
-    const currentUser = await loadUserById(user.id);
-    const resolvedUser = currentUser || user;
-    const mustChangePassword = await isPasswordChangeRequiredForUser(resolvedUser);
-    setLocaleCookie(req, res, resolvedUser.preferred_lang);
+    const currentUser = (await loadUserById(user.id)) || user;
+    setLocaleCookie(req, res, currentUser.preferred_lang);
+    return { tokens, user: currentUser };
+}
+
+async function issueLoginResponse(user, req, res, options) {
+    const session = await openSession(user, req, res, options);
     return {
-        access_token: tokens.access,
+        access_token: session.tokens.access,
         expires_in: config.jwt.expiryMinutes * 60,
-        user: buildUserResponse(resolvedUser, { mustChangePassword }),
+        user: buildUserResponse(session.user),
     };
 }
 
@@ -365,52 +348,11 @@ function validateTrustedProxyBoundary(req) {
     return null;
 }
 
-async function findSsoUser(principal) {
-    const [candidate1 = '', candidate2 = '', candidate3 = ''] = deriveIdentityCandidates(principal);
-    const result = await getPlatformPool().query(`
-        SELECT
-            id,
-            username,
-            display_name,
-            email,
-            role,
-            is_active,
-            auth_provider,
-            external_principal,
-            preferred_lang,
-            preferred_theme,
-            given_name,
-            surname,
-            phone,
-            department,
-            avatar_color,
-            last_login_at,
-            last_sso_login_at
-        FROM platform.users
-        WHERE auth_provider = 'ad'
-          AND is_active = TRUE
-          AND (
-                LOWER(COALESCE(external_principal, '')) IN ($1, $2, $3)
-             OR LOWER(username) IN ($1, $2, $3)
-          )
-        ORDER BY
-            CASE
-                WHEN LOWER(COALESCE(external_principal, '')) = $1 THEN 0
-                WHEN LOWER(username) = $2 THEN 1
-                WHEN LOWER(username) = $1 THEN 2
-                ELSE 3
-            END,
-            id ASC
-        LIMIT 1
-    `, [candidate1, candidate2, candidate3]);
-    return result.rows[0] ?? null;
-}
-
 /**
  * POST /api/v1/auth/login
  * Local username/password login.
  */
-router.post('/login', loginLimiter, async (req, res, next) => {
+router.post('/login', loginLimiter, accountLimiter, async (req, res, next) => {
     try {
         const username = String(req.body.username ?? '').toLowerCase().trim();
         const password = String(req.body.password ?? '');
@@ -428,6 +370,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
                 is_active,
                 auth_provider,
                 password_hash,
+                must_change_password,
                 preferred_lang,
                 preferred_theme
             FROM platform.users
@@ -436,12 +379,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
         const user = result.rows[0];
         if (!user) {
+            await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
             logAuthFailure(req, { username, reason: 'user_not_found' });
             return res.status(401).json({ error: tReq(req, 'auth.login.errors.invalid_credentials') });
-        }
-        if (!user.is_active) {
-            logAuthFailure(req, { username, userId: user.id, reason: 'account_disabled' });
-            return res.status(403).json({ error: tReq(req, 'auth.errors.account_deactivated') });
         }
         if (user.auth_provider === 'ad') {
             logAuthFailure(req, { username, userId: user.id, reason: 'ad_account_local_attempt' });
@@ -456,6 +396,15 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         if (!valid) {
             logAuthFailure(req, { username, userId: user.id, reason: 'invalid_password' });
             return res.status(401).json({ error: tReq(req, 'auth.login.errors.invalid_credentials') });
+        }
+        // Account state is disclosed only to someone who knows the password.
+        if (!user.is_active) {
+            logAuthFailure(req, { username, userId: user.id, reason: 'account_disabled' });
+            return res.status(403).json({ error: tReq(req, 'auth.errors.account_deactivated') });
+        }
+        if (config.auth.localLogin === 'admin' && user.role !== 'admin') {
+            logAuthFailure(req, { username, userId: user.id, reason: 'local_login_disabled' });
+            return res.status(403).json({ error: tReq(req, 'auth.login.errors.local_disabled') });
         }
 
         const response = await issueLoginResponse(user, req, res);
@@ -486,7 +435,7 @@ router.get('/sso', async (req, res, next) => {
             return res.status(401).json({ error: tReq(req, 'auth.sso.errors.missing_identity') });
         }
 
-        const user = await findSsoUser(ssoProfile.principal);
+        const user = await sso.findUserByPrincipal(ssoProfile.principal);
         if (!user) {
             logAuthFailure(req, { username: ssoProfile.principal, reason: 'sso_user_not_found' });
             return res.status(403).json({ error: tReq(req, 'auth.sso.errors.no_active_account') });
@@ -505,6 +454,65 @@ router.get('/sso', async (req, res, next) => {
     }
 });
 
+function oidcCookieOptions(req) {
+    return { httpOnly: true, secure: isSecureCookie(req), sameSite: 'lax', path: OIDC_COOKIE_PATH };
+}
+
+/**
+ * GET /api/v1/auth/oidc/login?next=/path
+ * Redirects the browser to the identity provider.
+ */
+router.get('/oidc/login', async (req, res) => {
+    if (!config.auth.oidc.enabled) return res.redirect('/login');
+    try {
+        const { url, transaction } = await oidc.beginLogin(req.query.next);
+        res.cookie(OIDC_COOKIE_NAME, transaction, {
+            ...oidcCookieOptions(req),
+            maxAge: oidc.TRANSACTION_TTL_SECONDS * 1000,
+        });
+        return res.redirect(url);
+    } catch (err) {
+        logger.error(`OIDC: provider unavailable — ${err.message}`);
+        return res.redirect('/login?sso_error=provider_unavailable');
+    }
+});
+
+/**
+ * GET /api/v1/auth/oidc/callback
+ * Verifies the response of the identity provider and opens the session.
+ */
+router.get('/oidc/callback', async (req, res) => {
+    if (!config.auth.oidc.enabled) return res.redirect('/login');
+    const transaction = oidc.openTransaction(readCookie(req, OIDC_COOKIE_NAME));
+    res.clearCookie(OIDC_COOKIE_NAME, oidcCookieOptions(req));
+    if (!transaction) return res.redirect('/login?sso_error=expired');
+
+    let identity;
+    try {
+        const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+        identity = await oidc.completeLogin(query, transaction);
+    } catch (err) {
+        logger.warn(`OIDC: sign-in rejected — ${err.code || err.name}: ${err.message}`);
+        logAuthFailure(req, { reason: 'oidc_rejected' });
+        return res.redirect('/login?sso_error=rejected');
+    }
+
+    try {
+        if (!identity.principal) throw new sso.SsoError('missing_identity');
+        const user = await sso.resolveOidcUser(identity);
+        await openSession(user, req, res, { isSso: true, ssoProfile: identity });
+        res.cookie(SESSION_KIND_COOKIE_NAME, 'oidc', getAuthCookieOptions(req, config.jwt.refreshDays * 24 * 60 * 60 * 1000));
+        logAuthSuccess(req, user, 'oidc');
+        logger.info(`OIDC login: ${user.username} (${user.role}) from ${req.ip}`);
+        return res.redirect(transaction.next);
+    } catch (err) {
+        const code = err instanceof sso.SsoError ? err.code : 'failed';
+        if (code === 'failed') logger.error(`OIDC: ${err.message}`);
+        logAuthFailure(req, { username: identity.principal, reason: `oidc_${code}` });
+        return res.redirect(`/login?sso_error=${code}`);
+    }
+});
+
 /**
  * POST /api/v1/auth/refresh
  */
@@ -517,36 +525,23 @@ router.post('/refresh', async (req, res, next) => {
 
         let payload;
         try {
-            payload = jwt.verify(refreshToken, config.jwt.secret, {
-                issuer: config.jwt.issuer,
-                audience: config.jwt.audience,
-            });
+            payload = sessions.verifyRefreshToken(refreshToken);
         } catch {
             return res.status(401).json({ error: tReq(req, 'auth.refresh.errors.invalid_token') });
         }
 
-        const tokenHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-        const tokenRes = await getPlatformPool().query(
-            'SELECT id, user_id, expires_at, revoked_at FROM platform.refresh_tokens WHERE token_hash = $1',
-            [tokenHash]
-        );
-        const tokenRow = tokenRes.rows[0];
+        const tokenRow = await sessions.findRefreshToken(refreshToken);
 
-        if (!tokenRow || tokenRow.revoked_at || new Date(tokenRow.expires_at) < new Date()) {
+        if (!tokenRow || tokenRow.revoked_at || String(tokenRow.user_id) !== String(payload.sub) || new Date(tokenRow.expires_at) < new Date()) {
             return res.status(401).json({ error: tReq(req, 'auth.refresh.errors.revoked_token') });
         }
 
         const user = await loadUserById(payload.sub);
         if (!user || !user.is_active) return res.status(401).json({ error: tReq(req, 'auth.refresh.errors.user_not_found') });
 
-        const newTokens = generateTokens(user.id, user.username, user.role, user.display_name);
-
-        await getPlatformPool().query(
-            'UPDATE platform.refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = $1',
-            [tokenHash]
-        );
-
-        await storeRefreshToken(user.id, newTokens.refresh);
+        const newTokens = sessions.generateTokens(user);
+        await sessions.revokeRefreshToken(refreshToken);
+        await sessions.storeRefreshToken(user.id, newTokens.refresh);
         setAuthCookies(req, res, { accessToken: newTokens.access, refreshToken: newTokens.refresh });
 
         res.json({
@@ -568,14 +563,14 @@ router.post('/logout', async (req, res, next) => {
         const cookieRefreshToken = readCookie(req, REFRESH_COOKIE_NAME);
         const refreshToken = String(refresh_token || cookieRefreshToken || '').trim();
         if (refreshToken) {
-            const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-            await getPlatformPool().query(
-                'UPDATE platform.refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = $1',
-                [hash]
-            );
+            await sessions.revokeRefreshToken(refreshToken);
         }
+        const isOidcSession = readCookie(req, SESSION_KIND_COOKIE_NAME) === 'oidc';
         clearAuthCookies(req, res);
-        res.json({ message: tReq(req, 'auth.logout.success') });
+        res.json({
+            message: tReq(req, 'auth.logout.success'),
+            provider_logout_url: isOidcSession ? await oidc.getLogoutUrl() : null,
+        });
     } catch (err) {
         next(err);
     }
@@ -614,7 +609,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
             email: user.email ?? null,
             role: user.role,
             auth_provider: user.auth_provider ?? 'local',
-            must_change_password: await isPasswordChangeRequiredForUser(user),
+            must_change_password: mustChangePassword(user),
             external_principal: user.external_principal ?? null,
             preferred_lang: normalizeLocale(user.preferred_lang),
             preferred_theme: user.preferred_theme ?? 'dark',
@@ -642,7 +637,7 @@ router.patch('/me', requireAuth, async (req, res, next) => {
             UPDATE platform.users
             SET
                 display_name = $2,
-                email = CASE WHEN $3 IS NOT NULL THEN $3 ELSE email END,
+                email = COALESCE($3::varchar, email),
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = $1
         `, [req.user.id, display_name ?? req.user.display_name, email !== undefined ? email : null]);
@@ -680,16 +675,8 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
         if (!current_password || !new_password) {
             return res.status(400).json({ error: tReq(req, 'auth.password.errors.missing_fields') });
         }
-        if (new_password.length < 10) {
-            return res.status(400).json({ error: tReq(req, 'auth.password.errors.too_short') });
-        }
-        const hasUpper = /[A-Z]/.test(new_password);
-        const hasLower = /[a-z]/.test(new_password);
-        const hasDigit = /[0-9]/.test(new_password);
-        const hasSpecial = /[^A-Za-z0-9]/.test(new_password);
-        if (!hasUpper || !hasLower || !hasDigit || !hasSpecial) {
-            return res.status(400).json({ error: tReq(req, 'auth.password.errors.policy') });
-        }
+        const violation = checkPassword(new_password);
+        if (violation) return res.status(400).json({ error: tReq(req, `auth.password.errors.${violation}`) });
 
         const result = await getPlatformPool().query(
             'SELECT password_hash, auth_provider, role FROM platform.users WHERE id = $1',
@@ -705,19 +692,15 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
 
         const newHash = await bcrypt.hash(new_password, 12);
         await getPlatformPool().query(
-            'UPDATE platform.users SET password_hash = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
+            'UPDATE platform.users SET password_hash = $2, must_change_password = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
             [req.user.id, newHash]
         );
 
-        if (canUserBeForcedToChangePassword(user)) {
-            await upsertConfigValue({
-                configKey: MUST_CHANGE_PASSWORD_KEY,
-                configValue: 'false',
-                configType: 'boolean',
-                description: 'Admin must change password on first login',
-                updatedBy: req.user.username || 'system',
-            });
-        }
+        // End every session and keep only this browser signed in.
+        await sessions.revokeAllSessions(req.user.id);
+        const tokens = sessions.generateTokens(req.user);
+        await sessions.storeRefreshToken(req.user.id, tokens.refresh);
+        setAuthCookies(req, res, { accessToken: tokens.access, refreshToken: tokens.refresh });
 
         logger.info(`Password change: ${req.user.username}`);
         res.json({ message: tReq(req, 'auth.password.success') });

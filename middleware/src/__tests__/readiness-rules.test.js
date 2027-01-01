@@ -26,6 +26,7 @@ jest.mock('../db/readiness.repo', () => ({
     getServiceStateByCatalogId: jest.fn(),
     listServiceStates: jest.fn(),
     listExceptionsForService: jest.fn(),
+    listExceptions: jest.fn().mockResolvedValue([]),
     createException: jest.fn(),
     deleteException: jest.fn(),
 }));
@@ -230,13 +231,13 @@ describe('readiness routes', () => {
             service_id: 7,
             rule_key: 'service_has_sla',
             reason: 'Contract migration',
-            expires_at: '2026-06-01T00:00:00Z',
+            expires_at: '2099-06-01T00:00:00Z',
             approved_by: 'admin@example.com',
         });
 
         const response = await request(buildApp())
             .post('/api/v1/readiness/services/SVC-IAM/exceptions')
-            .send({ rule_key: 'service_has_sla', reason: 'Contract migration', expires_at: '2026-06-01T00:00:00Z' });
+            .send({ rule_key: 'service_has_sla', reason: 'Contract migration', expires_at: '2099-06-01T00:00:00Z' });
 
         expect(response.status).toBe(201);
         expect(response.body.item.rule_key).toBe('service_has_sla');

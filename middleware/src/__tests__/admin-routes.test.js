@@ -3,6 +3,8 @@
 const express = require('express');
 const request = require('supertest');
 
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'unit-test-signing-key-0123456789abcdef';
+
 const queryMock = jest.fn();
 
 jest.mock('../middleware/auth', () => ({
@@ -138,7 +140,7 @@ describe('admin routes', () => {
                 email: 'cap.manager@example.local',
                 role: 'editor',
                 auth_provider: 'local',
-                password: 'very-secret',
+                password: 'Very-secret-1',
                 given_name: 'Capability',
                 surname: 'Manager',
                 department: 'Architecture',

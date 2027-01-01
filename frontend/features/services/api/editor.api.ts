@@ -49,6 +49,8 @@ export interface ServiceUpdateBody {
   approval_required?: boolean | null;
   fulfillment_lead_time_text?: string | null;
   consumer_value?: string | null;
+  /** `updated_at` of the loaded record; the API answers 412 when it changed since. */
+  expected_updated_at?: string | null;
 }
 
 export async function updateService(id: string, body: ServiceUpdateBody): Promise<ServiceDetail> {

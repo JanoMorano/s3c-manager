@@ -23,7 +23,7 @@ const {
 } = require('../modules/manifest');
 const { serializeRegisteredModule } = require('../modules/module-serialization');
 
-const INSTALL_APP_VERSION  = process.env.APP_VERSION  || '1.3.0';
+const INSTALL_APP_VERSION  = process.env.APP_VERSION  || '1.4.0';
 const INSTALL_SCHEMA_VERSION = process.env.SCHEMA_VERSION || require('../config/schema-version').SCHEMA_VERSION;
 const BCRYPT_ROUNDS = 12;
 
@@ -342,7 +342,7 @@ async function bootstrapAdmin(pool, { username, displayName, email, password, mu
             userId,
         ]);
 
-        await setAdminMustChangePassword(pool, mustChangePassword);
+        await setMustChangePassword(pool, userId, mustChangePassword);
 
         await logInstallEvent(pool, 'ADMIN_BOOTSTRAP_UPDATE', {
             user_id: result.rows[0].id,
@@ -367,7 +367,7 @@ async function bootstrapAdmin(pool, { username, displayName, email, password, mu
 
     const userId = result.rows[0].id;
 
-    await setAdminMustChangePassword(pool, mustChangePassword);
+    await setMustChangePassword(pool, userId, mustChangePassword);
 
     await logInstallEvent(pool, 'ADMIN_BOOTSTRAP', {
         user_id: userId,
@@ -378,14 +378,11 @@ async function bootstrapAdmin(pool, { username, displayName, email, password, mu
     return { ok: true, userId, username: normalizedUsername, mode: 'created' };
 }
 
-async function setAdminMustChangePassword(pool, mustChangePassword) {
-    await pool.query(`
-        INSERT INTO platform.app_config (config_key, config_value, config_type, description)
-        VALUES ('auth.admin_must_change_password', $1, 'boolean', 'Admin must change password on first login')
-        ON CONFLICT (config_key) DO UPDATE
-        SET config_value = EXCLUDED.config_value,
-            updated_at = CURRENT_TIMESTAMP
-    `, [mustChangePassword ? 'true' : 'false']);
+async function setMustChangePassword(pool, userId, mustChangePassword) {
+    await pool.query(
+        'UPDATE platform.users SET must_change_password = $2 WHERE id = $1',
+        [userId, mustChangePassword === true],
+    );
 }
 
 async function hasActiveAdminAccount(pool) {
@@ -474,8 +471,9 @@ async function markManifestModuleInstalled(pool, definition, performedBy = 'inst
     await markModuleSchemaInstalled(pool, definition.code, performedBy);
     await markModuleReferenceSeedInstalled(pool, definition.code, performedBy);
     await setModuleRuntimeAvailability(pool, definition.code, {
-        uiVisible: definition.uiVisibleByDefault,
-        apiEnabled: definition.apiEnabledByDefault,
+        // An optional module is off by default and reaches this point only when it was chosen.
+        uiVisible: definition.uiVisibleByDefault || !definition.mandatory,
+        apiEnabled: definition.apiEnabledByDefault || !definition.mandatory,
     });
     return true;
 }

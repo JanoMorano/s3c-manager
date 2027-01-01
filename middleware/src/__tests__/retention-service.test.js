@@ -74,7 +74,7 @@ describe('retention service', () => {
             ['test:inline-app']
         );
         expect(mockQuery).toHaveBeenNthCalledWith(
-            3,
+            4,
             expect.stringContaining('upsert_retention_runner_heartbeat'),
             expect.arrayContaining(['inline-app', 'app-inline', 'idle'])
         );

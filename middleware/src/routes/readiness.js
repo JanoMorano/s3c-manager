@@ -32,6 +32,7 @@ router.get('/summary', async (req, res, next) => {
         const summary = await getReadinessSummary({
             limit: parseIntFilter(req.query.limit, { fallback: 100, min: 1, max: 500 }),
             offset: parseIntFilter(req.query.offset, { fallback: 0, min: 0, max: 100000 }),
+            serviceId: parseTextFilter(req.query.service_id || req.query.serviceId, { maxLength: 80 }),
             lifecycle: parseTextFilter(req.query.lifecycle, { maxLength: 80 }),
             owner: parseTextFilter(req.query.owner, { maxLength: 255 }),
         });
@@ -45,10 +46,14 @@ router.post('/services/:id/exceptions', canEdit, async (req, res, next) => {
         const reason = parseTextFilter(req.body?.reason, { maxLength: 1000 });
         if (!ruleKey) return res.status(400).json({ error: 'rule_key is required' });
         if (!reason) return res.status(400).json({ error: 'reason is required' });
+        const expiresAt = req.body?.expires_at || req.body?.expiresAt || null;
+        if (expiresAt && !(new Date(expiresAt).getTime() > Date.now())) {
+            return res.status(422).json({ error: 'Platnost výjimky musí končit v budoucnosti.' });
+        }
 
         const item = await readinessRepo.createException(req.params.id, ruleKey, {
             reason,
-            expires_at: req.body?.expires_at || req.body?.expiresAt || null,
+            expires_at: expiresAt,
             approved_by: actorFrom(req),
         });
 

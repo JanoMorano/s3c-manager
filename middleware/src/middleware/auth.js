@@ -4,63 +4,46 @@
  * Verifies the bearer token from the Authorization header and attaches req.user.
  */
 
-const jwt        = require('jsonwebtoken');
-const config     = require('../config');
 const { getPlatformPool } = require('../db/pool');
-const { getConfigValues } = require('../utils/platform-config');
 const { normalizeLocale } = require('../../../shared/i18n/locales');
 const { tReq } = require('../utils/i18n');
+const { readCookie } = require('../utils/cookies');
+const { verifyAccessToken, isSessionInvalidated } = require('../services/session.service');
 
 const ACCESS_COOKIE_NAME = 'sc_access_token';
-const MUST_CHANGE_PASSWORD_KEY = 'auth.admin_must_change_password';
 
-function readCookie(req, name) {
-    const cookieHeader = String(req.headers.cookie || '');
-    if (!cookieHeader) return null;
+// A user who must change the password can only reach these endpoints.
+const PASSWORD_CHANGE_PATHS = new Set([
+    '/api/v1/auth/me',
+    '/api/v1/auth/logout',
+    '/api/v1/auth/refresh',
+    '/api/v1/auth/change-password',
+]);
 
-    for (const part of cookieHeader.split(';')) {
-        const [rawKey, ...rest] = part.split('=');
-        const key = String(rawKey || '').trim();
-        if (!key || key !== name) continue;
-        return decodeURIComponent(rest.join('=').trim() || '');
-    }
+const USER_SELECT = `
+    SELECT
+        id,
+        username,
+        display_name,
+        email,
+        role,
+        is_active,
+        auth_provider,
+        must_change_password,
+        sessions_invalid_before,
+        preferred_lang,
+        preferred_theme
+    FROM platform.users
+    WHERE id = $1
+`;
 
-    return null;
-}
-
-function isAuthPasswordChangeBypassPath(req) {
-    const path = String(req.originalUrl || req.path || '');
-    return (
-        path === '/api/v1/auth/me' ||
-        path === '/api/v1/auth/logout' ||
-        path === '/api/v1/auth/refresh' ||
-        path === '/api/v1/auth/change-password' ||
-        path.startsWith('/api/v1/auth/me?') ||
-        path.startsWith('/api/v1/auth/logout?') ||
-        path.startsWith('/api/v1/auth/refresh?') ||
-        path.startsWith('/api/v1/auth/change-password?')
-    );
-}
-
-async function isPasswordChangeRequired() {
-    const rows = await getConfigValues([MUST_CHANGE_PASSWORD_KEY]);
-    const raw = String(rows?.[MUST_CHANGE_PASSWORD_KEY]?.config_value ?? '').trim().toLowerCase();
-    return ['true', '1', 'yes', 'on'].includes(raw);
-}
-
-function canUserBeForcedToChangePassword(user) {
-    return user?.role === 'admin' && (user?.auth_provider ?? 'local') === 'local';
+function isPasswordChangePath(req) {
+    return PASSWORD_CHANGE_PATHS.has(String(req.originalUrl || req.path || '').split('?')[0]);
 }
 
 function normalizeAuthenticatedUser(user) {
-    if (!user) {
-        return user;
-    }
-
-    return {
-        ...user,
-        preferred_lang: normalizeLocale(user.preferred_lang),
-    };
+    if (!user) return user;
+    return { ...user, preferred_lang: normalizeLocale(user.preferred_lang) };
 }
 
 /**
@@ -73,41 +56,24 @@ async function requireAuth(req, res, next) {
 
         let payload;
         try {
-            payload = jwt.verify(token, config.jwt.secret, {
-                issuer:   config.jwt.issuer,
-                audience: config.jwt.audience,
-            });
+            payload = verifyAccessToken(token);
         } catch (err) {
             if (err.name === 'TokenExpiredError') return res.status(401).json({ error: tReq(req, 'auth.errors.expired_token') });
             return res.status(401).json({ error: tReq(req, 'auth.errors.invalid_token') });
         }
 
         // Load current user data from the DB because roles may have changed.
-        const result = await getPlatformPool().query(`
-            SELECT
-                id,
-                username,
-                display_name,
-                email,
-                role,
-                is_active,
-                auth_provider,
-                preferred_lang,
-                preferred_theme
-            FROM platform.users
-            WHERE id = $1
-        `, [payload.sub]);
+        const result = await getPlatformPool().query(USER_SELECT, [payload.sub]);
         const user = result.rows[0];
 
         if (!user)           return res.status(401).json({ error: tReq(req, 'auth.errors.user_not_found') });
+        if (isSessionInvalidated(payload, user)) {
+            return res.status(401).json({ error: tReq(req, 'auth.errors.invalid_token') });
+        }
         req.user = normalizeAuthenticatedUser(user);
         if (!user.is_active) return res.status(403).json({ error: tReq(req, 'auth.errors.account_deactivated') });
 
-        if (
-            !isAuthPasswordChangeBypassPath(req) &&
-            canUserBeForcedToChangePassword(user) &&
-            await isPasswordChangeRequired()
-        ) {
+        if (user.must_change_password && user.auth_provider !== 'ad' && !isPasswordChangePath(req)) {
             return res.status(403).json({ error: tReq(req, 'auth.errors.password_change_required') });
         }
 
@@ -125,23 +91,11 @@ async function optionalAuth(req, res, next) {
         const token = extractToken(req);
         if (!token) { req.user = null; return next(); }
 
-        const payload = jwt.verify(token, config.jwt.secret, {
-            issuer: config.jwt.issuer, audience: config.jwt.audience,
-        });
-        const result = await getPlatformPool().query(`
-            SELECT
-                id,
-                username,
-                display_name,
-                email,
-                role,
-                is_active,
-                auth_provider,
-                preferred_lang
-            FROM platform.users
-            WHERE id = $1
-        `, [payload.sub]);
-        req.user = normalizeAuthenticatedUser(result.rows[0] || null);
+        const payload = verifyAccessToken(token);
+        const result = await getPlatformPool().query(USER_SELECT, [payload.sub]);
+        const user = result.rows[0];
+        const usable = user?.is_active && !isSessionInvalidated(payload, user);
+        req.user = usable ? normalizeAuthenticatedUser(user) : null;
         next();
     } catch {
         req.user = null;

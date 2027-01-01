@@ -5,7 +5,7 @@ const helmet      = require('helmet');
 const cors        = require('cors');
 const morgan      = require('morgan');
 const compression = require('compression');
-const rateLimit   = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const config  = require('./config');
 const logger  = require('./utils/logger');
@@ -14,7 +14,9 @@ const { initDb, closePools, getPool } = require('./db/pool');
 const { startRetentionScheduler, stopRetentionScheduler } = require('./services/retention');
 const { invalidateModuleStatus, requireModuleApiEnabled } = require('./middleware/module-gates');
 const { tReq } = require('./utils/i18n');
-const { assertProductionSecrets, isWeakJwtSecret } = require('./utils/security-config');
+const { assertProductionSecrets, isPlaceholderSecret, isWeakJwtSecret } = require('./utils/security-config');
+const { mapDbError } = require('./utils/db-errors');
+const { optionalAuth } = require('./middleware/auth');
 const { MODULE_CODES } = require('./modules/manifest');
 const { buildApiRouteGroups, mountApiRouteGroups } = require('./modules/api-route-groups');
 const { parseActiveModuleCodes } = require('./modules/module-runtime');
@@ -77,9 +79,9 @@ app.use(cors({
     origin: (origin, cb) => {
         if (!origin) return cb(null, true);
         if (config.cors.origins.includes(origin)) return cb(null, true);
-        cb(new Error(`CORS: Origin '${origin}' není povolen`));
+        cb(Object.assign(new Error(`CORS: Origin '${origin}' není povolen. Doplňte jej do CORS_ORIGINS.`), { status: 403 }));
     },
-    methods: ['GET','POST','PUT','DELETE','OPTIONS'],
+    methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
     allowedHeaders: ['Content-Type','Authorization','Accept-Language','X-Request-Id'],
     exposedHeaders: ['X-Total-Count','X-Page','X-Per-Page','X-Request-Id','Deprecation','Sunset','Link'],
     credentials: true,
@@ -140,6 +142,14 @@ async function respondReady(req, res) {
     }
 }
 
+/** Monitoring without a session sees counts only, not file and user names. */
+function describeImportBatch(batch, user) {
+    if (!batch) return null;
+    if (user) return batch;
+    const { id, imported_at, row_count, ok_count, warn_count, error_count } = batch;
+    return { id, imported_at, row_count, ok_count, warn_count, error_count };
+}
+
 async function respondImportHealth(req, res) {
     try {
         const pool = getPool();
@@ -195,7 +205,7 @@ async function respondImportHealth(req, res) {
             status: overallStatus,
             retention_enabled: config.retention.enabled,
             runner_heartbeat_fresh: heartbeatFresh,
-            last_import_batch: lastBatch.rows[0] ?? null,
+            last_import_batch: describeImportBatch(lastBatch.rows[0], req.user),
             last_retention_job: lastRetentionJob.rows[0] ?? null,
             retention_runner: runner,
             request_id: req.id,
@@ -216,8 +226,8 @@ app.get('/health/ready', respondReady);
 app.get('/api/health/ready', respondReady);
 app.get('/health', respondReady);
 app.get('/api/health', respondReady);
-app.get('/health/import', respondImportHealth);
-app.get('/api/health/import', respondImportHealth);
+app.get('/health/import', optionalAuth, respondImportHealth);
+app.get('/api/health/import', optionalAuth, respondImportHealth);
 
 app.use((req, res) => {
     res.status(404).json({
@@ -228,12 +238,13 @@ app.use((req, res) => {
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-    const status = err.status || err.statusCode || 500;
+    const dbError = mapDbError(err);
+    const status = dbError?.status || err.status || err.statusCode || 500;
     logger.error(`${req.id || '-'} ${req.method} ${sanitizeUrlForLog(req.originalUrl || req.path)} → ${status}: ${err.message}`);
 
     const exposeStack = config.app.env !== 'production' && req.query?.debug_stack === '1';
     res.status(status).json({
-        error: status === 500 ? 'Interní chyba serveru' : err.message,
+        error: dbError?.error ?? (status >= 500 ? 'Interní chyba serveru' : err.message),
         request_id: req.id,
         ...(exposeStack ? { stack: err.stack } : {}),
     });
@@ -307,8 +318,8 @@ function logRuntimeSecurityWarnings() {
         logger.warn('security: database password appears placeholder-like; rotate before production use');
     }
 
-    if (!config.install?.setupToken && config.app.env !== 'test') {
-        logger.warn('security: INSTALL_SETUP_TOKEN is not configured; pre-READY install write routes are protected only after authentication is available');
+    if (isPlaceholderSecret(config.install?.setupToken) && config.app.env !== 'test') {
+        logger.warn('security: INSTALL_SETUP_TOKEN is missing or a placeholder; the install wizard cannot write until it is set');
     }
 }
 

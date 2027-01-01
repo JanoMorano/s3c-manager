@@ -4,12 +4,15 @@ import { BookOpen } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import Link from '@/app/components/AppLink';
 import { useI18n } from '@/app/i18n/useI18n';
+import { useInstallStatus } from '@/features/install/installStatus';
 import { helpIndexHref, isHelpPath } from '@/app/lib/helpRoutes';
 import styles from './NavHelpCenter.module.css';
 
 export default function NavHelpCenter() {
   const pathname = usePathname() ?? '';
   const { locale, t } = useI18n();
+  const { status } = useInstallStatus();
+  const appVersion = status?.app_version;
   const helpHref = helpIndexHref(locale);
   const isHelp = isHelpPath(pathname);
 
@@ -22,7 +25,7 @@ export default function NavHelpCenter() {
         <BookOpen size={16} />
         <span>{t('nav.help')}</span>
       </Link>
-      <span className={styles.versionBadge}>v.1.2</span>
+      {appVersion && <span className={styles.versionBadge}>v{appVersion}</span>}
     </div>
   );
 }

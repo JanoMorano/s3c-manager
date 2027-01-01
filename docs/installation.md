@@ -17,7 +17,7 @@ Current application package baseline:
 
 | Area | Version baseline |
 |---|---|
-| Application release | 1.2.2 |
+| Application release | 1.4.0 |
 | Frontend runtime | Next.js 16.2, React 19.2, TypeScript 6.0 |
 | Frontend styling | Tailwind CSS 4.2, `@tailwindcss/postcss` 4.2, CSS Modules |
 | Middleware runtime | Express 5.2, PostgreSQL `pg` 8.20 |
@@ -84,12 +84,8 @@ The wizard handles:
 Clean installs do not ship a shared default admin account. The first usable admin
 is created in this wizard; there is no implicit bootstrap admin path.
 
-If `INSTALL_SETUP_TOKEN` is configured, pre-READY install write routes require
-the `x-install-setup-token` header. The install wizard still reads
-`/api/v1/install/status` publicly for mode detection. If you leave
-`INSTALL_SETUP_TOKEN` unset, bootstrap remains publicly writable until the
-system reaches `READY`, which is suitable only for local or otherwise isolated
-deployments.
+Pre-READY install write routes require the `x-install-setup-token` header with the
+value of `INSTALL_SETUP_TOKEN`. Without a configured token the wizard cannot write.
 
 ### Language and Locale Resolution
 
@@ -190,7 +186,10 @@ server {
 The application does not terminate TLS itself. In production, use HTTPS on the
 reverse proxy so browser auth cookies can be marked `Secure`.
 
-### SSO (AD/LDAP via Reverse Proxy)
+### SSO
+
+OpenID Connect (AD FS, Entra ID, Keycloak) and trusted headers are described in
+[sso.md](sso.md). Example for trusted headers:
 
 Set the following in `.env`:
 
@@ -199,8 +198,8 @@ AUTH_SSO_ENABLED=true
 AUTH_SSO_HEADER=x-remote-user
 AUTH_SSO_DISPLAY_NAME_HEADER=x-remote-name
 AUTH_SSO_EMAIL_HEADER=x-remote-email
-AUTH_SSO_TRUSTED_PROXY_HEADER=x-sso-proxy-secret
-AUTH_SSO_TRUSTED_PROXY_SHARED_SECRET=<shared-secret-between-proxy-and-app>
+AUTH_SSO_SHARED_SECRET_HEADER=x-sso-secret
+AUTH_SSO_SHARED_SECRET=<shared-secret-between-proxy-and-app>
 ```
 
 The reverse proxy must forward `X-Remote-User` from an authenticated upstream
@@ -235,7 +234,7 @@ Recommended cadence:
 | `JWT_SECRET_FILE` | File path containing the JWT secret | `/run/secrets/jwt_secret` |
 | `DB_PASSWORD_FILE` | File path containing the DB password | `/run/secrets/db_password` |
 | `POSTGRES_PASSWORD_FILE` | File path containing the DB password for the postgres service | `/run/secrets/db_password` |
-| `INSTALL_SETUP_TOKEN` | Extra shared secret for pre-READY install writes | `openssl rand -hex 32` |
+| `INSTALL_SETUP_TOKEN` | Required by the install wizard; placeholders are refused | `openssl rand -hex 32` |
 
 ### Database Configuration
 
@@ -252,7 +251,7 @@ Recommended cadence:
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_VERSION` | `1.2.2` | Application release version used by install/upgrade detection and visible release metadata |
+| `APP_VERSION` | `1.4.0` | Application release version used by install/upgrade detection and visible release metadata |
 | `PORT` | `4000` | Express middleware port |
 | `NEXT_PORT` | `3000` | Next.js port |
 | `CORS_ORIGINS` | `http://localhost:8080` | Allowed CORS origins |

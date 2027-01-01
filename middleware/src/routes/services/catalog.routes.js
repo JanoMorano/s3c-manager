@@ -6,6 +6,7 @@ const express = require('express');
 const repo = require('../../db/services.repo');
 const audit = require('../../db/audit.repo');
 const { canEdit } = require('../../middleware/rbac');
+const { parseIntFilter } = require('../../utils/query-filters');
 const { _csvEscapeCell } = require('./shared');
 
 const router = express.Router();
@@ -26,8 +27,8 @@ router.get('/', async (req, res, next) => {
         const readiness = req.query.readiness || undefined;
         const requestable = req.query.requestable ?? undefined;
         const result = await repo.findAllDirect({
-            page:        Math.max(1, parseInt(page)),
-            limit:       Math.min(200, Math.max(1, parseInt(limit))),
+            page:        parseIntFilter(page, { fallback: 1, min: 1, max: 1000000 }),
+            limit:       parseIntFilter(limit, { fallback: 50, min: 1, max: 200 }),
             status,
             serviceType,
             portfolioGroup,

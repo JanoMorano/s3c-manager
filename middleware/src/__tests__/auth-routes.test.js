@@ -9,7 +9,7 @@ const queryMock = jest.fn();
 const TRUSTED_PROXY_SECRET = 'proxy-secret';
 const TRUSTED_PROXY_HEADER = 'x-sso-proxy-secret';
 
-jest.mock('express-rate-limit', () => () => (req, res, next) => next());
+jest.mock('express-rate-limit', () => ({ rateLimit: () => (req, res, next) => next() }));
 jest.mock('../middleware/auth', () => ({
     requireAuth: (req, res, next) => {
         req.user = {
@@ -76,7 +76,6 @@ describe('auth routes', () => {
         'auth.sso.given_name_header': { config_value: 'x-remote-given-name' },
         'auth.sso.surname_header': { config_value: 'x-remote-surname' },
         'auth.sso.department_header': { config_value: 'x-remote-department' },
-        'auth.admin_must_change_password': { config_value: 'false' },
     };
 
     beforeEach(() => {
@@ -193,7 +192,7 @@ describe('auth routes', () => {
             .set('x-remote-user', 'DOMAIN\\jnovak');
 
         expect(response.status).toBe(200);
-        expect(response.body).toEqual({ local: true, sso: false });
+        expect(response.body).toEqual({ local: true, local_admin_only: false, sso: false, oidc: false, oidc_label: null });
         expect(queryMock).not.toHaveBeenCalled();
     });
 
@@ -320,11 +319,6 @@ describe('auth routes', () => {
 
     test('POST /login exposes must_change_password when first-login enforcement is enabled', async () => {
         const passwordHash = await bcrypt.hash('Secret123!', 4);
-        const { getConfigValues } = require('../utils/platform-config');
-        getConfigValues.mockResolvedValueOnce({
-            ...baseRuntimeConfig,
-            'auth.admin_must_change_password': { config_value: 'true' },
-        });
         queryMock
             .mockResolvedValueOnce({
                 rows: [{
@@ -333,6 +327,7 @@ describe('auth routes', () => {
                     display_name: 'Local Admin',
                     role: 'admin',
                     is_active: true,
+                    must_change_password: true,
                     auth_provider: 'local',
                     password_hash: passwordHash,
                     preferred_lang: 'cz',
@@ -348,6 +343,7 @@ describe('auth routes', () => {
                     display_name: 'Local Admin',
                     role: 'admin',
                     is_active: true,
+                    must_change_password: true,
                     auth_provider: 'local',
                     preferred_lang: 'cz',
                     preferred_theme: 'dark',
@@ -367,11 +363,6 @@ describe('auth routes', () => {
     });
 
     test('GET /me exposes must_change_password when first-login enforcement is enabled', async () => {
-        const { getConfigValues } = require('../utils/platform-config');
-        getConfigValues.mockResolvedValueOnce({
-            ...baseRuntimeConfig,
-            'auth.admin_must_change_password': { config_value: 'true' },
-        });
         queryMock.mockResolvedValueOnce({
             rows: [{
                 id: 1,
@@ -380,6 +371,7 @@ describe('auth routes', () => {
                 email: 'admin@example.local',
                 role: 'admin',
                 is_active: true,
+                    must_change_password: true,
                 auth_provider: 'local',
                 external_principal: null,
                 preferred_lang: 'cz',
@@ -396,7 +388,7 @@ describe('auth routes', () => {
 
         const response = await request(buildApp())
             .get('/api/v1/auth/me')
-            .set('Authorization', `Bearer ${jwt.sign({ sub: 1 }, 'test-secret', {
+            .set('Authorization', `Bearer ${jwt.sign({ typ: 'access', sub: 1 }, 'test-secret', {
                 issuer: 'service-catalogue',
                 audience: 'service-catalogue-ui',
             })}`);
@@ -428,7 +420,6 @@ describe('auth routes', () => {
     });
 
     test('POST /change-password clears first-login enforcement flag after success', async () => {
-        const { upsertConfigValue } = require('../utils/platform-config');
         queryMock
             .mockResolvedValueOnce({
                 rows: [{
@@ -437,18 +428,22 @@ describe('auth routes', () => {
                     role: 'admin',
                 }],
             })
-            .mockResolvedValueOnce({ rows: [] });
+            .mockResolvedValue({ rows: [] });
 
         const response = await request(buildApp())
             .post('/api/v1/auth/change-password')
             .send({ current_password: 'Secret123!', new_password: 'NewSecret123!' });
 
         expect(response.status).toBe(200);
-        expect(upsertConfigValue).toHaveBeenCalledWith(expect.objectContaining({
-            configKey: 'auth.admin_must_change_password',
-            configValue: 'false',
-            configType: 'boolean',
-        }));
+        expect(queryMock).toHaveBeenCalledWith(
+            expect.stringContaining('must_change_password = FALSE'),
+            [1, expect.any(String)],
+        );
+        // Other sessions end, this one continues with new cookies.
+        expect(queryMock).toHaveBeenCalledWith(expect.stringContaining('sessions_invalid_before'), [1]);
+        expect(response.headers['set-cookie']).toEqual(expect.arrayContaining([
+            expect.stringMatching(/^sc_refresh_token=.+HttpOnly/i),
+        ]));
     });
 
     test('POST /refresh accepts refresh token from cookie and rotates auth cookies', async () => {
@@ -666,11 +661,6 @@ describe('auth routes', () => {
                 }),
             })),
         }));
-        jest.doMock('../utils/platform-config', () => ({
-            getConfigValues: jest.fn(async () => ({
-                'auth.admin_must_change_password': { config_value: 'false' },
-            })),
-        }));
         jest.unmock('../middleware/auth');
 
         await new Promise((resolve, reject) => {
@@ -679,7 +669,7 @@ describe('auth routes', () => {
                     const { requireAuth } = require('../middleware/auth');
                     const req = {
                         headers: {
-                            authorization: `Bearer ${jwt.sign({ sub: 1 }, 'test-secret', {
+                            authorization: `Bearer ${jwt.sign({ typ: 'access', sub: 1 }, 'test-secret', {
                                 issuer: 'service-catalogue',
                                 audience: 'service-catalogue-ui',
                             })}`,
@@ -757,11 +747,6 @@ describe('auth routes', () => {
                 }),
             })),
         }));
-        jest.doMock('../utils/platform-config', () => ({
-            getConfigValues: jest.fn(async () => ({
-                'auth.admin_must_change_password': { config_value: 'false' },
-            })),
-        }));
         jest.unmock('../middleware/auth');
 
         await new Promise((resolve, reject) => {
@@ -770,7 +755,7 @@ describe('auth routes', () => {
                     const { requireAuth } = require('../middleware/auth');
                     const req = {
                         headers: {
-                            authorization: `Bearer ${jwt.sign({ sub: 1 }, 'test-secret', {
+                            authorization: `Bearer ${jwt.sign({ typ: 'access', sub: 1 }, 'test-secret', {
                                 issuer: 'service-catalogue',
                                 audience: 'service-catalogue-ui',
                             })}`,
@@ -842,7 +827,7 @@ describe('auth routes', () => {
                     const { optionalAuth } = require('../middleware/auth');
                     const req = {
                         headers: {
-                            authorization: `Bearer ${jwt.sign({ sub: 2 }, 'test-secret', {
+                            authorization: `Bearer ${jwt.sign({ typ: 'access', sub: 2 }, 'test-secret', {
                                 issuer: 'service-catalogue',
                                 audience: 'service-catalogue-ui',
                             })}`,
@@ -910,16 +895,12 @@ describe('auth routes', () => {
                         display_name: 'Admin',
                         role: 'admin',
                         is_active: true,
+                        must_change_password: true,
                         auth_provider: 'local',
                         preferred_lang: 'cz',
                         preferred_theme: 'dark',
                     }],
                 }),
-            })),
-        }));
-        jest.doMock('../utils/platform-config', () => ({
-            getConfigValues: jest.fn(async () => ({
-                'auth.admin_must_change_password': { config_value: 'true' },
             })),
         }));
         jest.unmock('../middleware/auth');
@@ -930,7 +911,7 @@ describe('auth routes', () => {
                     const { requireAuth } = require('../middleware/auth');
                     const req = {
                         headers: {
-                            authorization: `Bearer ${jwt.sign({ sub: 1 }, 'test-secret', {
+                            authorization: `Bearer ${jwt.sign({ typ: 'access', sub: 1 }, 'test-secret', {
                                 issuer: 'service-catalogue',
                                 audience: 'service-catalogue-ui',
                             })}`,

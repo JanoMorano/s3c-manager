@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AUTH_STATE_EVENT, restoreAuthSession, type AuthSnapshot } from '@/features/auth/authStore';
 import { hasRoleAccess } from '@/features/auth/roles';
 import { useTheme, type ThemeMode } from '@/features/theme/ThemeContext';
+import { useT } from '@/app/i18n/useI18n';
 import NavGlobalSearch from './NavGlobalSearch';
 import styles from '../layout.module.css';
 
@@ -102,15 +103,16 @@ function serviceIdFromPath(pathname: string) {
 
 function primaryActionFor(pathname: string, isEditor: boolean): { href: string; label: string } | null {
   const serviceId = serviceIdFromPath(pathname);
-  if (serviceId) return { href: '#request', label: 'How to get service' };
-  if (pathname.startsWith('/operations/readiness')) return { href: `${pathname}?filter=blocked`, label: 'Review blockers' };
-  if (pathname.startsWith('/operations')) return { href: '/operations/decisions', label: 'Record decision' };
-  if (pathname.startsWith('/services/list')) return { href: isEditor ? '/management/new-service' : '/catalogue', label: isEditor ? 'New service' : 'Browse catalogue' };
-  if (pathname.startsWith('/catalogue')) return { href: '/services/list', label: 'Browse services' };
-  if (pathname.startsWith('/capabilities')) return { href: '/capabilities?view=coverage', label: 'Open coverage' };
-  if (pathname.startsWith('/import')) return { href: '/import/upload', label: 'Upload data' };
-  if (isEditor) return { href: '/management/new-service', label: 'New service' };
-  return { href: '/catalogue', label: 'Browse catalogue' };
+  if (serviceId) return { href: '#request', label: 'nav.action.get_service' };
+  if (pathname.startsWith('/operations/readiness')) return { href: `${pathname}?filter=blocked`, label: 'nav.action.review_blockers' };
+  if (pathname.startsWith('/operations')) return { href: '/operations/decisions', label: 'nav.action.record_decision' };
+  // The list page has its own create button.
+  if (pathname.startsWith('/services/list')) return null;
+  if (pathname.startsWith('/catalogue')) return { href: '/services/list', label: 'nav.action.browse_services' };
+  if (pathname.startsWith('/capabilities')) return { href: '/capabilities?view=coverage', label: 'nav.action.open_coverage' };
+  if (pathname.startsWith('/import')) return { href: '/import/upload', label: 'nav.action.upload_data' };
+  if (isEditor) return { href: '/management/new-service', label: 'nav.action.new_service' };
+  return { href: '/catalogue', label: 'nav.action.browse_catalogue' };
 }
 
 function initials(snapshot: AuthSnapshot | null) {
@@ -121,6 +123,7 @@ function initials(snapshot: AuthSnapshot | null) {
 }
 
 export default function TopBar() {
+  const t = useT();
   const pathname = usePathname() ?? '/';
   const searchParams = useSearchParams();
   const graphView = searchParams?.get('view') ?? null;
@@ -170,7 +173,7 @@ export default function TopBar() {
         {primaryAction && (
           <Link href={primaryAction.href} className={styles.topBarPrimaryAction}>
             <Plus size={14} aria-hidden="true" />
-            <span>{primaryAction.label}</span>
+            <span>{t(primaryAction.label)}</span>
           </Link>
         )}
         <button

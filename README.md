@@ -6,11 +6,11 @@
 
 Lightweight, self-hosted service and capability governance cockpit for organizations that need to map services to capability, C3, and FMN structures, manage readiness, coverage, ownership, and decisions without adopting a heavy enterprise platform.
 
-> **Stack:** Next.js 16.2 · React 19.2 · Express 5.2 · PostgreSQL 16 · Docker Compose
+> **Stack:** Next.js 16.5 · React 19.3 · Express 5.3 · PostgreSQL 16 · Docker Compose
 
 ## What's New in V1.3 - Canonical Data Model, Graphs & Localization
 
-- **Schema runner and baseline:** schema files are applied once with a checksum ledger; fresh installs restore a generated, deterministic baseline and apply only newer files (schema version 3.9.0).
+- **Schema runner and baseline:** schema files are applied once with a checksum ledger; fresh installs restore a generated, deterministic baseline and apply only newer files (schema version 3.10.0).
 - **Simpler data model:** one canonical field per concept (lifecycle stage, review date, portfolio, service-level SLA); import provenance in `service_catalog_source`; the seven C3 link tables merged into `c3_entity_link`. The API keeps its field names (see the upgrade notes).
 - **Graphs:** colour-blind-safe relation encoding, dependency layout with path highlighting, legend, dark-mode minimap, server-side filters and saved node positions per view.
 - **Service editor:** tabs, lifecycle stage select, offerings inheriting request settings from the service.
@@ -64,7 +64,7 @@ git clone <repo-url>
 cd s3c-manager
 cp .env.example .env
 # set JWT_SECRET and POSTGRES_PASSWORD / DB_PASSWORD
-# for shared or remote bootstrap, also set INSTALL_SETUP_TOKEN
+# set INSTALL_SETUP_TOKEN (openssl rand -hex 24); the install wizard asks for it
 docker compose up -d
 ```
 
@@ -75,8 +75,7 @@ Then open:
 - create the first admin account in the install wizard; there is no shared default admin
 - first-login password change is available as a wizard option for the first local admin
 
-If `INSTALL_SETUP_TOKEN` is configured, pre-READY install write actions require
-the `x-install-setup-token` header. `/api/v1/install/status` stays public so the
+Install actions before READY require the `x-install-setup-token` header. `/api/v1/install/status` stays public so the
 wizard can detect the current install mode.
 
 ## Language Model
@@ -135,7 +134,7 @@ Browser
 
 Canonical runtime:
 
-- `app` = Next.js 16.2 + React 19.2 frontend and Express 5.2 middleware in one image
+- `app` = Next.js 16.5 + React 19.3 frontend and Express 5.3 middleware in one image
 - `postgres` = PostgreSQL 16
 
 Runtime dependency versions are controlled by the committed package manifests and lockfiles.
@@ -176,7 +175,7 @@ Minimum required variables:
 | `JWT_SECRET` | JWT signing secret, at least 32 random characters |
 | `POSTGRES_PASSWORD` | PostgreSQL password |
 | `DB_PASSWORD` | the same password for the application layer |
-| `INSTALL_SETUP_TOKEN` | recommended for shared/remote bootstrap to lock pre-READY install write routes |
+| `INSTALL_SETUP_TOKEN` | required by the install wizard until the system is READY |
 
 See the full list in [docs/installation.md](docs/installation.md).
 

@@ -62,13 +62,20 @@ export default function NavUser() {
 
   async function handleLogout() {
     setOpen(false);
+    let providerLogoutUrl: string | null = null;
     try {
-      await fetch('/api/v1/auth/logout', {
+      const res = await fetch('/api/v1/auth/logout', {
         method: 'POST',
         credentials: 'include',
       });
+      const body = await res.json().catch(() => null) as { provider_logout_url?: string | null } | null;
+      providerLogoutUrl = body?.provider_logout_url ?? null;
     } finally {
       clearAuthSession();
+    }
+    if (providerLogoutUrl) {
+      window.location.assign(providerLogoutUrl);
+      return;
     }
     router.replace('/login');
   }

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-25T19:47:49.495Z",
+  "generated_at": "2027-01-01T09:03:28.109Z",
   "description": "Generated corpus of legacy/static frontend UI strings. Translate cs/en values; do not edit source keys manually.",
   "locales": [
     "cs",
@@ -1687,24 +1687,6 @@
       "en": "Browse",
       "files": [
         "frontend/app/page.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.browse_catalogue.3fmz5f",
-      "source": "Browse catalogue",
-      "cs": "Procházet katalog",
-      "en": "Browse catalogue",
-      "files": [
-        "frontend/app/components/TopBar.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.browse_services.9xnilo",
-      "source": "Browse services",
-      "cs": "Procházet služby",
-      "en": "Browse services",
-      "files": [
-        "frontend/app/components/TopBar.tsx"
       ]
     },
     {
@@ -3737,7 +3719,7 @@
     {
       "key": "ui.generated.delivery_manager.eerm9t",
       "source": "Delivery Manager",
-      "cs": "Dodání Manažer",
+      "cs": "Manažer dodávky",
       "en": "Delivery Manager",
       "files": [
         "frontend/app/management/new-service/page.tsx"
@@ -3773,7 +3755,7 @@
     {
       "key": "ui.generated.deprecated_retired_services.kpajsh",
       "source": "Deprecated/retired services",
-      "cs": "Deprecated/vyřazené služby",
+      "cs": "Ukončované služby",
       "en": "Deprecated/retired services",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -3907,7 +3889,7 @@
     {
       "key": "ui.generated.domains.d3zppt",
       "source": "Domains",
-      "cs": "Domains",
+      "cs": "Domény",
       "en": "Domains",
       "files": [
         "frontend/app/services/list/page.tsx",
@@ -4475,7 +4457,7 @@
     {
       "key": "ui.generated.export_csv.ymno86",
       "source": "Export CSV",
-      "cs": "Export CSV",
+      "cs": "Exportovat CSV",
       "en": "Export CSV",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -4565,7 +4547,7 @@
     {
       "key": "ui.generated.failed_to_load_batches.zh71vi",
       "source": "Failed to load batches.",
-      "cs": "Selhalo to načíst batches.",
+      "cs": "Dávky se nepodařilo načíst.",
       "en": "Failed to load batches.",
       "files": [
         "frontend/app/import/page.tsx"
@@ -4574,7 +4556,7 @@
     {
       "key": "ui.generated.failed_to_load_services_check_middleware_connect.3siojm",
       "source": "Failed to load services. Check middleware connection.",
-      "cs": "Selhalo to načíst služby. Kontrola middleware connection.",
+      "cs": "Služby se nepodařilo načíst. Zkontrolujte připojení k API.",
       "en": "Failed to load services. Check middleware connection.",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -4948,7 +4930,7 @@
     {
       "key": "ui.generated.graph_view.1alb55",
       "source": "Graph view",
-      "cs": "Graf zobrazení",
+      "cs": "Zobrazit graf",
       "en": "Graph view",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -5109,15 +5091,6 @@
       "en": "How to fix",
       "files": [
         "frontend/app/operations/readiness/page.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.how_to_get_service.vjvbe",
-      "source": "How to get service",
-      "cs": "Jak to získat služba",
-      "en": "How to get service",
-      "files": [
-        "frontend/app/components/TopBar.tsx"
       ]
     },
     {
@@ -6054,7 +6027,7 @@
     {
       "key": "ui.generated.loading_my_tasks.6u5low",
       "source": "Loading my tasks...",
-      "cs": "Načítání my tasks...",
+      "cs": "Načítám moje úkoly…",
       "en": "Loading my tasks...",
       "files": [
         "frontend/app/cockpit/my-tasks/page.tsx"
@@ -6469,7 +6442,7 @@
     {
       "key": "ui.generated.missing_request_path.qhcacw",
       "source": "missing request path",
-      "cs": "chybí požadavek cesta",
+      "cs": "chybí způsob objednání",
       "en": "missing request path",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -6561,7 +6534,7 @@
     {
       "key": "ui.generated.my_blockers.qihmk3",
       "source": "My blockers",
-      "cs": "My blokery",
+      "cs": "Moje blokace",
       "en": "My blockers",
       "files": [
         "frontend/app/cockpit/my-tasks/page.tsx",
@@ -6571,7 +6544,7 @@
     {
       "key": "ui.generated.my_decisions.lx8ddv",
       "source": "My decisions",
-      "cs": "My rozhodnutí",
+      "cs": "Moje rozhodnutí",
       "en": "My decisions",
       "files": [
         "frontend/app/page.tsx"
@@ -6580,7 +6553,7 @@
     {
       "key": "ui.generated.my_owned_services.hcrl8t",
       "source": "My owned services",
-      "cs": "My owned služby",
+      "cs": "Moje služby",
       "en": "My owned services",
       "files": [
         "frontend/app/page.tsx"
@@ -6589,7 +6562,7 @@
     {
       "key": "ui.generated.my_reviews.edyu61",
       "source": "My reviews",
-      "cs": "My revize",
+      "cs": "Moje revize",
       "en": "My reviews",
       "files": [
         "frontend/app/cockpit/my-tasks/page.tsx",
@@ -6600,7 +6573,7 @@
     {
       "key": "ui.generated.my_task_kpis.i0rg0m",
       "source": "My task KPIs",
-      "cs": "My task KPIs",
+      "cs": "Ukazatele mých úkolů",
       "en": "My task KPIs",
       "files": [
         "frontend/app/cockpit/my-tasks/page.tsx"
@@ -6609,7 +6582,7 @@
     {
       "key": "ui.generated.my_tasks.y46s62",
       "source": "My Tasks",
-      "cs": "My Tasks",
+      "cs": "Moje úkoly",
       "en": "My Tasks",
       "files": [
         "frontend/app/cockpit/my-tasks/page.tsx"
@@ -7015,7 +6988,7 @@
     {
       "key": "ui.generated.napr_it_infrastructure_operations.unol5o",
       "source": "např. IT Infrastructure & Operations",
-      "cs": "např. TO Infrastructure & Provoz",
+      "cs": "např. IT Infrastructure & Operations",
       "en": "e.g. IT Infrastructure & Operations",
       "files": [
         "frontend/app/management/new-service/page.tsx"
@@ -7024,7 +6997,7 @@
     {
       "key": "ui.generated.napr_it_operations.tu7voz",
       "source": "Např. IT Operations",
-      "cs": "Např. TO Provoz",
+      "cs": "Např. IT Operations",
       "en": "e.g. IT Operations",
       "files": [
         "frontend/app/administration/groups/[id]/page.tsx",
@@ -7313,6 +7286,15 @@
       ]
     },
     {
+      "key": "ui.generated.nejste_vlastnikem_zadne_sluzby.x6rmg",
+      "source": "Nejste vlastníkem žádné služby.",
+      "cs": "Nejste vlastníkem žádné služby.",
+      "en": "You do not own any services.",
+      "files": [
+        "frontend/app/page.tsx"
+      ]
+    },
+    {
       "key": "ui.generated.nektere_mapovane_sluzby_nejsou_pripravene_na_riz.f35c9k",
       "source": "Některé mapované služby nejsou připravené na řízení nebo publikaci.",
       "cs": "Některé mapované služby nejsou připravené na řízení nebo publikaci.",
@@ -7347,15 +7329,6 @@
       "files": [
         "frontend/app/components/AuthGuard.tsx",
         "frontend/app/components/layout-v2/PermissionGate.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.nemate_prirazene_sluzby_v_service_role_assignmen.v36bdv",
-      "source": "Nemáte přiřazené služby v service_role_assignment.",
-      "cs": "Nemáte přiřazené služby v služba_role_assignment.",
-      "en": "You have no services assigned in service_role_assignment.",
-      "files": [
-        "frontend/app/page.tsx"
       ]
     },
     {
@@ -7442,18 +7415,17 @@
     {
       "key": "ui.generated.new_service.80gsgl",
       "source": "New service",
-      "cs": "Nový služba",
+      "cs": "Nová služba",
       "en": "New service",
       "files": [
         "frontend/app/components/NavTopActions.tsx",
-        "frontend/app/components/TopBar.tsx",
         "frontend/app/services/list/page.tsx"
       ]
     },
     {
       "key": "ui.generated.next_action.snilgd",
       "source": "Next action",
-      "cs": "Další akce",
+      "cs": "Další krok",
       "en": "Next action",
       "files": [
         "frontend/features/capabilities/CapabilityGovernancePage.tsx",
@@ -7731,7 +7703,7 @@
     {
       "key": "ui.generated.no_material_overlap.ae495f",
       "source": "No material overlap",
-      "cs": "Žádné material overlap",
+      "cs": "Bez významného překryvu",
       "en": "No material overlap",
       "files": [
         "frontend/app/capabilities/[slug]/page.tsx"
@@ -7740,7 +7712,7 @@
     {
       "key": "ui.generated.no_material_overlap_detected.nx909h",
       "source": "No material overlap detected",
-      "cs": "Žádné material overlap detekováno",
+      "cs": "Nenalezen významný překryv",
       "en": "No material overlap detected",
       "files": [
         "frontend/app/capabilities/[slug]/page.tsx"
@@ -7749,7 +7721,7 @@
     {
       "key": "ui.generated.no_material_overlap_detected.vbmoft",
       "source": "No material overlap detected.",
-      "cs": "Žádné material overlap detekováno.",
+      "cs": "Nenalezen významný překryv.",
       "en": "No material overlap detected.",
       "files": [
         "frontend/app/capabilities/[slug]/page.tsx"
@@ -8215,15 +8187,6 @@
       "en": "Open all grouped results for “",
       "files": [
         "frontend/app/search/SearchPageClient.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.open_coverage.9avzdq",
-      "source": "Open coverage",
-      "cs": "Otevřít pokrytí",
-      "en": "Open coverage",
-      "files": [
-        "frontend/app/components/TopBar.tsx"
       ]
     },
     {
@@ -8854,7 +8817,7 @@
     {
       "key": "ui.generated.overlap_candidates.bd9x49",
       "source": "Overlap candidates",
-      "cs": "Overlap kandidáti",
+      "cs": "Kandidáti na překryv",
       "en": "Overlap candidates",
       "files": [
         "frontend/app/capabilities/[slug]/page.tsx"
@@ -8863,7 +8826,7 @@
     {
       "key": "ui.generated.overlap_needs_owner_review.9sbrrz",
       "source": "Overlap needs owner review",
-      "cs": "Overlap potřebuje vlastník revize",
+      "cs": "Překryv musí posoudit vlastník",
       "en": "Overlap needs owner review",
       "files": [
         "frontend/app/capabilities/[slug]/page.tsx"
@@ -10026,7 +9989,7 @@
     {
       "key": "ui.generated.quick_filters.jvug88",
       "source": "Quick filters",
-      "cs": "Quick filtry",
+      "cs": "Rychlé filtry",
       "en": "Quick filters",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -10035,7 +9998,7 @@
     {
       "key": "ui.generated.quick_service_filters.dhijp9",
       "source": "Quick service filters",
-      "cs": "Quick služba filtry",
+      "cs": "Rychlé filtry služeb",
       "en": "Quick service filters",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -10185,7 +10148,7 @@
     {
       "key": "ui.generated.readiness_blocked.lthes6",
       "source": "Readiness blocked",
-      "cs": "Připravenost blokována",
+      "cs": "Blokovaná připravenost",
       "en": "Readiness blocked",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -10380,7 +10343,6 @@
       "cs": "Záznam rozhodnutí",
       "en": "Record decision",
       "files": [
-        "frontend/app/components/TopBar.tsx",
         "frontend/app/components/layout-v2/DecisionRecordModal.tsx",
         "frontend/app/operations/decisions/page.tsx"
       ]
@@ -10906,15 +10868,6 @@
       ]
     },
     {
-      "key": "ui.generated.review_blockers.nrj067",
-      "source": "Review blockers",
-      "cs": "Revize blokery",
-      "en": "Review blockers",
-      "files": [
-        "frontend/app/components/TopBar.tsx"
-      ]
-    },
-    {
       "key": "ui.generated.review_board.ujwny6",
       "source": "Review board",
       "cs": "Revize tabule",
@@ -10963,7 +10916,7 @@
     {
       "key": "ui.generated.review_queue.us9ht5",
       "source": "Review queue",
-      "cs": "Revize fronta",
+      "cs": "Fronta revizí",
       "en": "Review queue",
       "files": [
         "frontend/app/page.tsx"
@@ -11222,7 +11175,7 @@
     {
       "key": "ui.generated.s3c_manager.m5j240",
       "source": "S3C Manager",
-      "cs": "S3C Manažer",
+      "cs": "S3C Manager",
       "en": "S3C Manager",
       "files": [
         "frontend/app/components/AppShell.tsx",
@@ -11232,7 +11185,7 @@
     {
       "key": "ui.generated.s3c_manager_help.jduas1",
       "source": "S3C Manager Help",
-      "cs": "S3C Manažer Help",
+      "cs": "Nápověda S3C Manager",
       "en": "S3C Manager Help",
       "files": [
         "frontend/app/help-en/[[...slug]]/page.tsx"
@@ -11241,7 +11194,7 @@
     {
       "key": "ui.generated.s3c_manager_napoveda.1ktxks",
       "source": "S3C Manager nápověda",
-      "cs": "S3C Manažer nápověda",
+      "cs": "Nápověda S3C Manager",
       "en": "S3C Manager Help",
       "files": [
         "frontend/app/help-cs/[[...slug]]/page.tsx"
@@ -11250,7 +11203,7 @@
     {
       "key": "ui.generated.s3c_service_catalogue_json.cmk4hz",
       "source": "S3C service catalogue JSON",
-      "cs": "S3C služba katalog JSON",
+      "cs": "Katalog služeb S3C (JSON)",
       "en": "S3C service catalogue JSON",
       "files": [
         "frontend/app/administration/import/page.tsx",
@@ -11675,7 +11628,7 @@
     {
       "key": "ui.generated.service_graph.pq86bn",
       "source": "Service graph",
-      "cs": "Služba graf",
+      "cs": "Graf služeb",
       "en": "Service graph",
       "files": [
         "frontend/app/components/TopBar.tsx",
@@ -11756,7 +11709,7 @@
     {
       "key": "ui.generated.service_list.7pfadl",
       "source": "Service list",
-      "cs": "Služba seznam",
+      "cs": "Seznam služeb",
       "en": "Service list",
       "files": [
         "frontend/app/components/TopBar.tsx",
@@ -11768,7 +11721,7 @@
     {
       "key": "ui.generated.service_owner.pd4keg",
       "source": "Service Owner",
-      "cs": "vlastník služby",
+      "cs": "Vlastník služby",
       "en": "Service Owner",
       "files": [
         "frontend/app/management/new-service/page.tsx"
@@ -11901,7 +11854,7 @@
     {
       "key": "ui.generated.services_checked.co4uzp",
       "source": "services checked",
-      "cs": "služby checked",
+      "cs": "zkontrolovaných služeb",
       "en": "services checked",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -11937,7 +11890,7 @@
     {
       "key": "ui.generated.services_total.6m12vy",
       "source": "Services total",
-      "cs": "Služby total",
+      "cs": "Služby celkem",
       "en": "Services total",
       "files": [
         "frontend/app/page.tsx"
@@ -13138,7 +13091,7 @@
     {
       "key": "ui.generated.these_records_are_generated_by_the_generic_cover.7apbzw",
       "source": "These records are generated by the generic coverage engine from imported C3 taxonomy, spiral membership, and service mappings. They intentionally do not contain developer-local PDF paths.",
-      "cs": "Tato záznamy jsou vygenerováno by tento obecný pokrytí engine z importováno C3 taxonomie, spirála členství, a služba mapování. They záměrně do není obsahovat developer-local PDF paths.",
+      "cs": "Záznamy vznikají automaticky z importované taxonomie C3, zařazení do spirál a mapování služeb. Záměrně neobsahují lokální cesty k PDF.",
       "en": "These records are generated by the generic coverage engine from imported C3 taxonomy, spiral membership, and service mappings. They intentionally do not contain developer-local PDF paths.",
       "files": [
         "frontend/app/capabilities/[slug]/page.tsx"
@@ -13517,7 +13470,7 @@
     {
       "key": "ui.generated.unverified_relations.xy6rk8",
       "source": "unverified relations",
-      "cs": "unverified vazby",
+      "cs": "neověřené vazby",
       "en": "unverified relations",
       "files": [
         "frontend/app/services/list/page.tsx"
@@ -13575,15 +13528,6 @@
       "en": "Upload catalogue →",
       "files": [
         "frontend/app/import/page.tsx"
-      ]
-    },
-    {
-      "key": "ui.generated.upload_data.qsyn5j",
-      "source": "Upload data",
-      "cs": "Nahrát data",
-      "en": "Upload data",
-      "files": [
-        "frontend/app/components/TopBar.tsx"
       ]
     },
     {
@@ -13659,6 +13603,7 @@
         "frontend/app/administration/installation/page.tsx",
         "frontend/app/administration/page.tsx",
         "frontend/app/administration/users/page.tsx",
+        "frontend/app/administration/web/OidcStatus.tsx",
         "frontend/app/administration/web/page.tsx",
         "frontend/app/c3-entities/PublicC3EntityDetailPage.tsx",
         "frontend/app/c3-entities/public-config.tsx",

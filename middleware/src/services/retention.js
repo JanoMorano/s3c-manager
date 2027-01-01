@@ -46,6 +46,8 @@ async function runRetentionCycle(triggerSource = 'app-inline') {
         `, [`${triggerSource}:${config.retention.runnerName}`]);
 
         const summary = result.rows[0] ?? null;
+        // Expired and revoked refresh tokens have no further use.
+        await getPool().query('SELECT platform.cleanup_expired_tokens()');
         const finishedAt = summary?.completed_at ?? new Date();
         const jobStatus = summary?.status ?? 'success';
         const jobError = summary?.error_message ?? null;

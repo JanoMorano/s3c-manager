@@ -1,4 +1,4 @@
-FROM node:20-alpine AS frontend-deps
+FROM node:24-alpine AS frontend-deps
 WORKDIR /app/frontend
 RUN apk add --no-cache libc6-compat
 COPY frontend/package.json frontend/package-lock.json* ./
@@ -7,7 +7,7 @@ RUN npm ci \
     --fetch-retry-mintimeout=10000 \
     --fetch-retry-maxtimeout=60000
 
-FROM node:20-alpine AS frontend-builder
+FROM node:24-alpine AS frontend-builder
 WORKDIR /app/frontend
 COPY --from=frontend-deps /app/frontend/node_modules ./node_modules
 COPY frontend/ ./
@@ -17,7 +17,7 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:20-alpine AS middleware-deps
+FROM node:24-alpine AS middleware-deps
 WORKDIR /app/middleware
 COPY middleware/package.json middleware/package-lock.json* ./
 RUN npm ci \
@@ -26,7 +26,7 @@ RUN npm ci \
     --fetch-retry-mintimeout=10000 \
     --fetch-retry-maxtimeout=60000
 
-FROM node:20-alpine AS runtime
+FROM node:24-alpine AS runtime
 RUN apk add --no-cache postgresql-client dumb-init
 
 WORKDIR /app

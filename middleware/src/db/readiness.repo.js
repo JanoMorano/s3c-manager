@@ -110,18 +110,6 @@ const SERVICE_STATE_SELECT = `
       ON comp.uuid = primary_mapping.primary_c3_uuid
 `;
 
-function normalizeLimit(value, fallback = 100) {
-    const parsed = Number.parseInt(String(value ?? fallback), 10);
-    if (!Number.isFinite(parsed)) return fallback;
-    return Math.max(1, Math.min(500, parsed));
-}
-
-function normalizeOffset(value) {
-    const parsed = Number.parseInt(String(value ?? 0), 10);
-    if (!Number.isFinite(parsed)) return 0;
-    return Math.max(0, parsed);
-}
-
 async function listRules({ includeDisabled = false } = {}) {
     const where = includeDisabled ? '' : 'WHERE enabled = TRUE';
     const result = await getPool().query(`
@@ -166,6 +154,10 @@ async function listServiceStates(filters = {}) {
     const params = [];
     const where = ['sc.is_deleted = FALSE', 'sc.is_stub = FALSE'];
 
+    if (filters.serviceId) {
+        params.push(filters.serviceId);
+        where.push(`sc.service_id = $${params.length}`);
+    }
     if (filters.lifecycle) {
         params.push(toLifecycleStage(filters.lifecycle) ?? filters.lifecycle);
         where.push(`sc.lifecycle_stage_code = $${params.length}`);
@@ -181,16 +173,10 @@ async function listServiceStates(filters = {}) {
         )`);
     }
 
-    params.push(normalizeLimit(filters.limit));
-    const limitPlaceholder = `$${params.length}`;
-    params.push(normalizeOffset(filters.offset));
-    const offsetPlaceholder = `$${params.length}`;
-
     const result = await getPool().query(`
         ${SERVICE_STATE_SELECT}
         WHERE ${where.join(' AND ')}
         ORDER BY sc.title ASC
-        LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}
     `, params);
     return result.rows;
 }
@@ -213,6 +199,15 @@ async function listExceptionsForService(servicePk) {
         WHERE re.service_id = $1
         ORDER BY re.rule_key ASC
     `, [servicePk]);
+    return result.rows;
+}
+
+async function listExceptions() {
+    const result = await getPool().query(`
+        SELECT id, service_id, rule_key, reason, expires_at, approved_by, created_at
+        FROM data.readiness_exception
+        ORDER BY rule_key ASC
+    `);
     return result.rows;
 }
 
@@ -273,6 +268,7 @@ module.exports = {
     getServiceStateByCatalogId,
     listServiceStates,
     listExceptionsForService,
+    listExceptions,
     createException,
     deleteException,
 };

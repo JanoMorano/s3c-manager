@@ -244,33 +244,41 @@ async function getServiceReadinessByCatalogId(catalogId) {
     return evaluateServiceReadinessState(row, rules, exceptions);
 }
 
+/**
+ * Readiness of all services matching the filters. Counts and groups cover the
+ * whole result; `limit`/`offset` page only `items`.
+ */
 async function getReadinessSummary(filters = {}) {
-    const [rules, rows] = await Promise.all([
+    const [rules, rows, exceptions] = await Promise.all([
         repo.listRules(),
         repo.listServiceStates(filters),
+        repo.listExceptions(),
     ]);
-
-    const items = [];
-    for (const row of rows) {
-        const exceptions = await repo.listExceptionsForService(row.service_pk);
-        const readiness = evaluateServiceReadinessState(row, rules, exceptions);
-        if (readiness) items.push(readiness);
+    const exceptionsByService = new Map();
+    for (const exception of exceptions) {
+        const key = String(exception.service_id);
+        if (!exceptionsByService.has(key)) exceptionsByService.set(key, []);
+        exceptionsByService.get(key).push(exception);
     }
 
-    const groups = {
-        blockers: items.filter((item) => item.blockers.length > 0),
-        warnings: items.filter((item) => item.blockers.length === 0 && item.warnings.length > 0),
-        ready: items.filter((item) => item.blockers.length === 0 && item.warnings.length === 0),
-    };
+    const all = rows
+        .map((row) => evaluateServiceReadinessState(row, rules, exceptionsByService.get(String(row.service_pk)) ?? []))
+        .filter(Boolean);
+    const blockers = all.filter((item) => item.blockers.length > 0);
+    const warnings = all.filter((item) => item.blockers.length === 0 && item.warnings.length > 0);
+    const ready = all.filter((item) => item.blockers.length === 0 && item.warnings.length === 0);
 
+    const limit = filters.limit ?? 100;
+    const offset = filters.offset ?? 0;
+    const page = (items) => items.slice(offset, offset + limit);
     return {
-        items,
-        groups,
+        items: page(all),
+        groups: { blockers: page(blockers), warnings: page(warnings), ready: page(ready) },
         counts: {
-            total: items.length,
-            blockers: groups.blockers.length,
-            warnings: groups.warnings.length,
-            ready: groups.ready.length,
+            total: all.length,
+            blockers: blockers.length,
+            warnings: warnings.length,
+            ready: ready.length,
         },
     };
 }

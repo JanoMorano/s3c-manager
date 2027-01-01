@@ -23,6 +23,7 @@ async function log({ tableName, recordId, recordLabel, action, oldValues, newVal
     ]);
 }
 
+/** Audit entries of one record. String ids match the whole label: 'SVC-1' must not return 'SVC-10'. */
 async function findByRecord(tableName, recordId, limit = 50) {
     const recIdInt = (typeof recordId === 'number' && Number.isInteger(recordId)) ? recordId : null;
     const labelStr = (typeof recordId === 'string') ? recordId : null;
@@ -31,7 +32,7 @@ async function findByRecord(tableName, recordId, limit = 50) {
         FROM platform.audit_log
         WHERE table_name = $1
           AND ($2::integer IS NULL OR record_id = $2)
-          AND ($3::varchar IS NULL OR record_label = $3 OR record_label ILIKE '%' || $3 || '%')
+          AND ($3::varchar IS NULL OR record_label = $3)
         ORDER BY performed_at DESC
         LIMIT $4
     `, [tableName, recIdInt, labelStr, limit]);

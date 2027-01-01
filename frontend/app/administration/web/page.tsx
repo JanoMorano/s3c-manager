@@ -5,6 +5,7 @@ import { useT } from '@/app/i18n/useI18n';
 import { useEffect, useMemo, useState } from 'react';
 import useSWR, { mutate as globalMutate } from 'swr';
 import { apiFetch, authHeaders } from '@/features/services/api/services.api';
+import OidcStatus from './OidcStatus';
 import styles from './web.module.css';
 
 const WEB_SETTINGS_ENDPOINT = '/api/v1/admin/web-settings';
@@ -205,6 +206,8 @@ export default function AdministrationWebPage() {
           </div>
         )}
       </section>
+
+      <OidcStatus headerSsoEnabled={String(draft['auth.sso.enabled'] ?? '').toLowerCase() === 'true'} />
     </div>
   );
 }

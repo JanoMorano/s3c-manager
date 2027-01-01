@@ -79,7 +79,7 @@ export function GraphCanvas<N extends Node = Node, E extends Edge = Edge>({
       onPaneClick={onPaneClick}
       nodesConnectable={false}
       onlyRenderVisibleElements={large}
-      colorMode={appliedTheme === 'dark' ? 'dark' : 'light'}
+      forceColorMode={appliedTheme === 'dark' ? 'dark' : 'light'}
       fitView
       fitViewOptions={{ padding: fitViewPadding }}
     >

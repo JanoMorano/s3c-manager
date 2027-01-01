@@ -35,7 +35,46 @@ jobs:
           cache-dependency-path: middleware/package-lock.json
       - run: npm ci
       - run: npm run lint:modules
+      - run: npm run lint
       - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  integration:
+    name: API integration tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    needs:
+      - middleware
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: service_catalogue
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PASSWORD: ci
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: ci
+      DB_NAME: service_catalogue
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: middleware/package-lock.json
+      - run: sudo ln -s "$GITHUB_WORKSPACE/backend/db/postgres" /pgdb
+      - run: sh init/init-db-postgres.sh
+      - run: npm ci
+        working-directory: middleware
+      - run: npm run test:integration
+        working-directory: middleware
 
   frontend:
     name: Frontend lint and build
@@ -56,5 +95,6 @@ jobs:
       - run: npm run lint:modules
       - run: npm run lint
       - run: npm run lint:i18n
+      - run: npm run lint:styles
       - run: npm test
       - run: npm run build

@@ -19,11 +19,13 @@
  */
 
 const express     = require('express');
-const rateLimit   = require('express-rate-limit');
+const crypto      = require('crypto');
+const { rateLimit } = require('express-rate-limit');
 const config      = require('../config');
 const { getPlatformPool } = require('../db/pool');
 const installSvc  = require('../services/install.service');
 const logger      = require('../utils/logger');
+const { isPlaceholderSecret } = require('../utils/security-config');
 const { requireAuth } = require('../middleware/auth');
 const { invalidateModuleStatus } = require('../middleware/module-gates');
 const { resolveRequestLocale, tReq } = require('../utils/i18n');
@@ -98,6 +100,11 @@ function readInstallSetupToken(req) {
     return headerToken && String(headerToken).trim() ? String(headerToken).trim() : '';
 }
 
+function tokensEqual(presented, expected) {
+    const digest = (value) => crypto.createHash('sha256').update(String(value)).digest();
+    return crypto.timingSafeEqual(digest(presented), digest(expected));
+}
+
 async function requireInstallWriteAccess(req, res, next) {
     try {
         const pool = getPlatformPool();
@@ -111,7 +118,7 @@ async function requireInstallWriteAccess(req, res, next) {
         }
 
         const expectedToken = String(config.install?.setupToken ?? '').trim();
-        if (!expectedToken || readInstallSetupToken(req) !== expectedToken) {
+        if (isPlaceholderSecret(expectedToken) || !tokensEqual(readInstallSetupToken(req), expectedToken)) {
             return res.status(401).json({ error: tReq(req, 'install.errors.setup_token_required') });
         }
 
@@ -403,7 +410,7 @@ router.get('/summary', requireAdminWhenReady, async (req, res, next) => {
 // Repair flow: resets the state for repair (admin-only after installation).
 // Body: { confirm: true }
 // ---------------------------------------------------------------------------
-router.post('/repair', requireAdminWhenReady, async (req, res, next) => {
+router.post('/repair', requireInstallWriteAccess, async (req, res, next) => {
     try {
         if (req.body?.confirm !== true) {
             return res.status(400).json({ error: tReq(req, 'install.errors.confirm_required') });

@@ -41,7 +41,7 @@ const { requireAuth } = require('../middleware/auth');
 const { canEdit } = require('../middleware/rbac');
 const { getPool } = require('../db/pool');
 const logger = require('../utils/logger');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const { tReq } = require('../utils/i18n');
 
 // Stricter import limit: max 10 requests per 5 minutes per IP.

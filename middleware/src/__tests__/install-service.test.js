@@ -78,8 +78,8 @@ describe('install.service audit logging', () => {
             'admin@example.com',
             'hashed-password',
         ]);
-        expect(query.mock.calls[2][0]).toContain('auth.admin_must_change_password');
-        expect(query.mock.calls[2][1]).toEqual(['false']);
+        expect(query.mock.calls[2][0]).toContain('must_change_password');
+        expect(query.mock.calls[2][1]).toEqual([expect.anything(), false]);
         expect(query.mock.calls[3][1][2]).toBe('ADMIN_BOOTSTRAP');
     });
 
@@ -114,8 +114,8 @@ describe('install.service audit logging', () => {
             'hashed-password',
             7,
         ]);
-        expect(query.mock.calls[3][0]).toContain('auth.admin_must_change_password');
-        expect(query.mock.calls[3][1]).toEqual(['true']);
+        expect(query.mock.calls[3][0]).toContain('must_change_password');
+        expect(query.mock.calls[3][1]).toEqual([7, true]);
         expect(query.mock.calls[4][1][2]).toBe('ADMIN_BOOTSTRAP_UPDATE');
     });
 

@@ -1,6 +1,8 @@
 'use strict';
 
-require('dotenv').config();
+const fs = require('node:fs');
+
+require('dotenv').config({ quiet: true });
 
 function firstNonEmpty(...values) {
     for (const value of values) {
@@ -15,6 +17,26 @@ function required(name) {
     const value = process.env[name];
     if (!value) throw new Error(`Missing required environment variable: ${name}`);
     return value;
+}
+
+function parseList(value) {
+    return String(value ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+/** Directory groups are separated by semicolons, because distinguished names contain commas. */
+function parseGroups(value) {
+    return String(value ?? '').split(';').map((item) => item.trim()).filter(Boolean);
+}
+
+/** NAME_FILE (mounted secret) wins over NAME. */
+function readSecret(name) {
+    const file = process.env[`${name}_FILE`];
+    return file ? fs.readFileSync(file, 'utf8').trim() : (process.env[name] || '').trim();
+}
+
+function parseRole(value) {
+    const role = String(value ?? '').trim().toLowerCase();
+    return ['viewer', 'editor', 'admin'].includes(role) ? role : '';
 }
 
 function parseBool(value, defaultValue = false) {
@@ -84,6 +106,10 @@ const config = {
     },
 
     auth: {
+        // 'all' or 'admin' (local passwords only for administrators, as a fallback for SSO outages).
+        localLogin: process.env.AUTH_LOCAL_LOGIN === 'admin' ? 'admin' : 'all',
+        // 'auto' follows X-Forwarded-Proto; 'true' forces Secure cookies.
+        cookieSecure: process.env.AUTH_COOKIE_SECURE || 'auto',
         sso: {
             enabled: process.env.AUTH_SSO_ENABLED === 'true',
             header: process.env.AUTH_SSO_HEADER || 'x-remote-user',
@@ -92,14 +118,10 @@ const config = {
             givenNameHeader: process.env.AUTH_SSO_GIVEN_NAME_HEADER || 'x-remote-given-name',
             surnameHeader: process.env.AUTH_SSO_SURNAME_HEADER || 'x-remote-surname',
             departmentHeader: process.env.AUTH_SSO_DEPARTMENT_HEADER || 'x-remote-department',
-            // SECURITY: trusted proxy IPs allowed to send SSO headers.
-            // Comma-separated list. Empty = no IP restriction (warn-only).
-            trustedProxies: (process.env.AUTH_SSO_TRUSTED_PROXIES || '')
-                .split(',').map(s => s.trim()).filter(Boolean),
-            // SECURITY: shared secret the proxy must send in AUTH_SSO_SHARED_SECRET_HEADER.
-            // When set, requests without matching value are hard-rejected (fail-closed).
-            // When not set and no trustedProxies configured, SSO logs a warning and proceeds
-            // only if AUTH_SSO_ALLOW_OPEN=true — otherwise rejects (fail-closed by default).
+            // Domains accepted from the directory (`DOMAIN` of DOMAIN\user or of user@domain).
+            // Empty = any domain; set it when the directory trusts other domains.
+            allowedDomains: parseList(process.env.AUTH_SSO_ALLOWED_DOMAINS).map((item) => item.toLowerCase()),
+            // SECURITY: shared secret the proxy must send. Without it header SSO is rejected.
             sharedSecret: firstNonEmpty(
                 process.env.AUTH_SSO_SHARED_SECRET,
                 process.env.AUTH_SSO_TRUSTED_PROXY_SHARED_SECRET
@@ -119,9 +141,30 @@ const config = {
                 process.env.AUTH_SSO_TRUSTED_PROXY_HEADER,
                 'x-sso-secret'
             ),
-            // Safety valve: explicitly set to 'true' to allow SSO with no boundary guards.
-            // Intended only for fully isolated environments. NOT recommended.
-            allowOpen: process.env.AUTH_SSO_ALLOW_OPEN === 'true',
+        },
+        oidc: {
+            enabled: parseBool(process.env.AUTH_OIDC_ENABLED, false),
+            label: process.env.AUTH_OIDC_LABEL || '',
+            issuerUrl: (process.env.AUTH_OIDC_ISSUER_URL || '').trim(),
+            clientId: (process.env.AUTH_OIDC_CLIENT_ID || '').trim(),
+            clientSecret: readSecret('AUTH_OIDC_CLIENT_SECRET'),
+            redirectUri: (process.env.AUTH_OIDC_REDIRECT_URI || '').trim(),
+            postLogoutRedirectUri: (process.env.AUTH_OIDC_POST_LOGOUT_REDIRECT_URI || '').trim(),
+            providerLogout: parseBool(process.env.AUTH_OIDC_PROVIDER_LOGOUT, true),
+            scopes: process.env.AUTH_OIDC_SCOPES || 'openid profile email',
+            // AD FS sends upn/unique_name, Keycloak and Entra ID preferred_username.
+            usernameClaims: parseList(process.env.AUTH_OIDC_USERNAME_CLAIM || 'preferred_username,upn,unique_name'),
+            groupsClaim: process.env.AUTH_OIDC_GROUPS_CLAIM || 'groups',
+            roleGroups: {
+                admin: parseGroups(process.env.AUTH_OIDC_ADMIN_GROUPS),
+                editor: parseGroups(process.env.AUTH_OIDC_EDITOR_GROUPS),
+                viewer: parseGroups(process.env.AUTH_OIDC_VIEWER_GROUPS),
+            },
+            autoProvision: parseBool(process.env.AUTH_OIDC_AUTO_PROVISION, false),
+            defaultRole: parseRole(process.env.AUTH_OIDC_DEFAULT_ROLE),
+            timeoutSeconds: parseNumber(process.env.AUTH_OIDC_TIMEOUT_SECONDS, 10),
+            // Local testing only; refused in production.
+            allowInsecureHttp: parseBool(process.env.AUTH_OIDC_ALLOW_INSECURE_HTTP, false),
         },
     },
 
@@ -162,7 +205,9 @@ const config = {
     rateLimit: {
         auth: {
             windowMs: 15 * 60 * 1000,
-            max: 20,
+            max: parseNumber(process.env.AUTH_RATE_LIMIT_IP_MAX, 20),
+            // Failed attempts per account; does not depend on client-supplied addresses.
+            accountMax: parseNumber(process.env.AUTH_RATE_LIMIT_ACCOUNT_MAX, 10),
         },
         api: {
             windowMs: 60 * 1000,

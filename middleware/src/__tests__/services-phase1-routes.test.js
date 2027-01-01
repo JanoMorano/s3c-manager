@@ -69,6 +69,7 @@ jest.mock('../utils/logger', () => ({
 }));
 jest.mock('../db/pool', () => ({
     getPool: jest.fn(() => ({ query: jest.fn() })),
+    withTransaction: (work) => work(),
 }));
 jest.mock('../db/services.repo', () => ({
     findAllDirect: jest.fn(),

@@ -114,12 +114,6 @@ export default function HomePage() {
       <PageHeader
         title="Přehled řízení"
         purpose="Stav portfolia, rizik a rozhodnutí v jednom pohledu."
-        chips={[
-          { label: `Services: ${formatNumber(totalServices)}`, tone: 'info' },
-          { label: `Ready: ${formatNumber(readyServices)}`, tone: 'ok' },
-          { label: `Blocked: ${formatNumber(blockedServices)}`, tone: blockedServices ? 'bad' : 'ok' },
-          { label: `Gaps: ${formatNumber(capabilityGaps)}`, tone: capabilityGaps ? 'warn' : 'ok' },
-        ]}
       />
 
       <section className={styles.kpiGrid} aria-label="Portfolio governance KPIs">
@@ -160,7 +154,7 @@ export default function HomePage() {
               ))}
             </div>
           ) : (
-            <p className={styles.empty}>Nemáte přiřazené služby v service_role_assignment.</p>
+            <p className={styles.empty}>Nejste vlastníkem žádné služby.</p>
           )}
         </DecisionPanel>
 
